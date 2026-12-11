@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conseils autoconsommation PV – Oiken (v5)</title>
+<style>
+:root{
+  --bg:#f6f7f9;--card:#fff;--ink:#1c2430;--mut:#64707f;--line:#dde2e8;
+  --pv:#7a4fd1;--sell:#e08a00;--keep:#1f6fb2;--neg:#b3261e;--ok:#2a8a4a;--sun:#fff3c4;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#12161c;--card:#1b222b;--ink:#e8edf3;--mut:#9aa7b6;--line:#2c3541;
+  --pv:#b79cf2;--sell:#f2a93b;--keep:#5aa6e8;--neg:#ff7b72;--ok:#5fcf85;--sun:#3a3416}
+}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:980px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:4px 0 2px}
+.sub{color:var(--mut);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 14px;cursor:pointer}
+button.on{background:var(--keep);border-color:var(--keep);color:#fff}
+.status{color:var(--mut);font-size:13px;margin-left:auto}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.kpi{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.kpi b{display:block;font-size:22px}
+.kpi span{color:var(--mut);font-size:13px}
+.advice{display:grid;gap:10px}
+.tip{border-left:5px solid var(--keep);padding:8px 12px;background:color-mix(in srgb,var(--keep) 8%,transparent);border-radius:0 8px 8px 0}
+.tip.sell{border-color:var(--sell);background:color-mix(in srgb,var(--sell) 10%,transparent)}
+.tip.neg{border-color:var(--neg);background:color-mix(in srgb,var(--neg) 10%,transparent)}
+.tip.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,transparent)}
+.tip strong{display:block}
+svg{width:100%;height:auto;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mut);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.strip{display:flex;height:34px;border-radius:6px;overflow:hidden;margin-top:6px}
+.strip div{flex:1}
+details summary{cursor:pointer;font-weight:600}
+.params{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:10px}
+label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);gap:3px}
+input,select{border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:var(--bg)}
+textarea{width:100%;min-height:70px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:12px monospace}
+.err{color:var(--neg)}
+.small{font-size:12.5px;color:var(--mut)}
+.grdbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.grdbar select{font-weight:600;min-width:200px}
+.notice{border-left:5px solid var(--sell);background:color-mix(in srgb,var(--sell) 10%,transparent);border-radius:0 8px 8px 0;padding:12px 16px;margin-bottom:14px}
+.notice.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,transparent)}
+.head{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:2px}
+.logo{height:46px;width:auto;background:#fff;border-radius:8px;padding:4px 10px}
+.panel{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0 0 12px;background:var(--bg)}
+.panel[hidden]{display:none}
+#tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:5px 8px;border-radius:6px;font-size:12px;display:none;white-space:nowrap}
+.wrap{position:relative}
+</style>
+</head>
+<body>
+<main>
+<div class="head"><img class="logo" alt="Nexergy" src="data:image/jpeg;base64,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"><h1>☀️ Conseils d'autoconsommation PV</h1></div>
+<p class="sub">Prix spot day-ahead suisse (au quart d'heure) comparé au tarif de votre gestionnaire de réseau. Rien à saisir : ouvrez la page après 13 h pour voir demain.</p>
+
+<div class="card" id="grdCard" style="margin-top:6px">
+  <div class="grdbar"><label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink)"><strong>🔌 Mon gestionnaire de réseau (GRD)</strong><select id="pGrd"></select></label></div>
+  <p class="small" id="grdInfo" style="margin:8px 0 0"></p>
+</div>
+<div class="notice" id="grdNotice" hidden></div>
+<div id="appBody">
+<div class="card">
+  <div class="tabs">
+    <button id="bToday">Aujourd'hui</button>
+    <button id="bTomorrow">Demain</button>
+    <button id="bReload">↻ Actualiser</button>
+    <span style="margin-left:8px;color:var(--mut)">Affichage :</span><button id="bH">1 h</button><button id="bQ">15 min</button>
+    <span class="status" id="status">…</span>
+  </div>
+  <div class="tabs">
+    <button id="bPv">☀️ Mon PV</button><button id="bCar">🚗 Ma voiture</button><button id="bWl">🧺 Lave-linge</button><button id="bLv">🍽️ Lave-vaisselle</button>
+  </div>
+  <div class="panel" id="panPv" hidden>
+    <strong>☀️ Mon installation photovoltaïque</strong>
+    <div class="params">
+      <label>Puissance crête (kWc)<input id="pKwc" type="number" step="0.1" min="0" value="16.7"></label>
+      <label>Orientation<select id="pOrient"><option value="S">Plein sud</option><option value="EO">Est-Ouest</option><option value="VEO">Vertical est-ouest</option><option value="V">Vertical plein sud (façade)</option></select></label>
+      <label>Inclinaison (°), laisser vide si inconnue<input id="pTilt" type="number" min="0" max="90" value="35" placeholder="valeur par défaut"></label>
+      <label>Rendement global (pertes, onduleur)<input id="pPr" type="number" step="0.01" min="0.3" max="1" value="0.8"></label>
+      <label>Météo<select id="pWx"><option value="auto">Prévision automatique</option><option value="1">Ciel clair</option><option value="0.45">Mitigé</option><option value="0.12">Couvert</option></select></label>
+    </div>
+    <p class="small" id="pvInfo"></p>
+  </div>
+  <div class="panel" id="panCar" hidden>
+    <strong>🚗 Ma voiture</strong>
+    <div class="params">
+      <label hidden>Afficher le conseil<select id="pEvOn"><option value="1">Oui</option><option value="0" selected>Non</option></select></label>
+      <label>Énergie à charger (kWh)<input id="pEvKwh" type="number" step="1" min="0" value="30"></label>
+      <label>Pour quel jour ?<select id="pEvDay"><option value="0">Aujourd'hui</option><option value="1" selected>Demain</option></select></label>
+      <label>Prête à (heure)<input id="pEvTime" type="time" value="07:00"></label>
+      <label>Puissance de la borne<select id="pEvKw"><option value="2.3">2,3 kW (prise)</option><option value="3.7">3,7 kW</option><option value="7.4">7,4 kW</option><option value="11" selected>11 kW</option><option value="22">22 kW</option></select></label>
+    </div>
+    <p class="small">Appuyez à nouveau sur le bouton « Ma voiture » pour la désélectionner.</p>
+  </div>
+  <div class="panel" id="panWl" hidden>
+    <strong>🧺 Lave-linge</strong>
+    <div class="params">
+      <label hidden>Afficher le conseil<select id="pWlOn"><option value="1">Oui</option><option value="0" selected>Non</option></select></label>
+      <label>Consommation par cycle (kWh)<input id="pWlKwh" type="number" step="0.1" min="0" value="1.0"></label>
+      <label>Durée du cycle (h)<input id="pWlH" type="number" step="0.25" min="0.25" value="2"></label>
+      <label>Pour quel jour ?<select id="pWlDay"><option value="0" selected>Aujourd'hui</option><option value="1">Demain</option></select></label>
+    </div>
+    <p class="small">Valeurs moyennes à adapter à votre appareil (programme éco). La page cherche l'heure de départ la moins chère, en tenant compte du surplus solaire restant après la voiture.</p>
+  </div>
+  <div class="panel" id="panLv" hidden>
+    <strong>🍽️ Lave-vaisselle</strong>
+    <div class="params">
+      <label hidden>Afficher le conseil<select id="pLvOn"><option value="1">Oui</option><option value="0" selected>Non</option></select></label>
+      <label>Consommation par cycle (kWh)<input id="pLvKwh" type="number" step="0.1" min="0" value="1.0"></label>
+      <label>Durée du cycle (h)<input id="pLvH" type="number" step="0.25" min="0.25" value="3"></label>
+      <label>Pour quel jour ?<select id="pLvDay"><option value="0" selected>Aujourd'hui</option><option value="1">Demain</option></select></label>
+    </div>
+    <p class="small">Valeurs moyennes à adapter à votre appareil (programme éco). La page cherche l'heure de départ la moins chère, en tenant compte du surplus solaire restant après la voiture.</p>
+  </div>
+  <div class="kpis" id="kpis"></div>
+</div>
+
+<div class="card">
+  <strong id="chartTitle">Que faire de mon courant solaire ?</strong>
+  <div class="wrap"><div id="chart"></div><div id="tip"></div></div>
+  <div class="strip" id="strip" aria-hidden="true"></div>
+  <div class="legend">
+    <span><i style="background:var(--sell)"></i>Injecter rapporte plus que d'autoconsommer</span>
+    <span><i style="background:var(--keep)"></i>Autoconsommer vaut mieux</span>
+    <span><i style="background:var(--neg)"></i>Prix spot négatif : ne pas injecter</span>
+    <span><i style="background:var(--sun);border:1px solid var(--line)"></i>Heures de production PV (lever → coucher, estimées)</span>
+    <span><i style="background:var(--pv)"></i>Production PV estimée (kW, axe de droite)</span>
+    <span id="legApp" style="display:none"><i style="background:var(--keep);opacity:.3"></i>zone claire = heures conseillées · <i style="background:var(--card);border:2px solid var(--ink)"></i>🧺 🍽️ Meilleur départ du cycle</span>
+    <span id="legEv"><i style="background:transparent;border:2px solid var(--ok)"></i>① 🚗 Priorité 1 : recharge sur le PV</span> <span id="legEv2"><i style="background:transparent;border:2px solid var(--keep)"></i>② 🌙 Priorité 2 : heures sans PV (réseau)</span>
+  </div>
+</div>
+
+<div class="card">
+  <strong>Conseils du jour</strong>
+  <div class="advice" id="advice" style="margin-top:10px"></div>
+</div>
+
+<div hidden>
+  <input id="pBuy" type="number" value="21.69"><input id="pGoW" type="number" value="1"><input id="pGoS" type="number" value="0.5"><input id="pFx" type="number" value="0.93">
+</div>
+<div class="card" id="adminBar" style="margin-top:6px;border-style:dashed">
+  <div id="adminBanner" class="small" hidden></div>
+  <button id="bAdmin" class="ghost">🔧 Admin</button>
+  <div id="adminLogin" hidden style="margin-top:8px"><input id="adminPw" type="password" placeholder="Mot de passe" autocomplete="off"> <button id="bAdminOk">Entrer</button> <span id="adminErr" class="small" style="color:var(--bad,#c0392b)"></span></div>
+  <div id="adminPanel" hidden style="margin-top:8px">
+    <div class="params">
+      <label>Jour 1 (« Aujourd'hui »)<select id="aD0"></select></label>
+      <label>Jour 2 (« Demain »)<select id="aD1"></select></label>
+    </div>
+    <div style="margin-top:8px"><button id="bAdminApply">Analyser ces deux jours</button> <button id="bAdminLive">Retour au direct</button></div>
+    <p class="small"><span id="histInfo">Prix day-ahead historiques.</span> Météo : ciel clair, ou celle choisie dans « Mon PV » (pas de prévision pour les jours passés).</p>
+  </div>
+</div>
+<p class="small" id="fxNote">Prix d'injection = prix spot day-ahead CH (EUR/MWh × taux EUR/CHF ÷ 10) + garantie d'origine. Coût évité = tarif d'achat du GRD + TVA 8,1 %.</p>
+</div>
+<p class="small">Sources : prix day-ahead zone CH publiés vers 12 h 45 : <a href="https://www.energy-charts.info" target="_blank" rel="noopener">Energy-Charts</a> (Fraunhofer ISE, licence CC BY 4.0) · prévisions solaires : <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo.com</a>. Outil d'aide à la décision : il ne connaît pas votre production réelle ni la rémunération contractuelle exacte de votre GRD.</p>
+</main>
+
+<script>
+const TZ='Europe/Zurich';
+const $=id=>document.getElementById(id);
+const P={grd:'pGrd',buy:'pBuy',goW:'pGoW',goS:'pGoS',fx:'pFx',WlOn:'pWlOn',WlKwh:'pWlKwh',WlH:'pWlH',WlDay:'pWlDay',LvOn:'pLvOn',LvKwh:'pLvKwh',LvH:'pLvH',LvDay:'pLvDay',evOn:'pEvOn',evKwh:'pEvKwh',evKw:'pEvKw',evDay:'pEvDay',evTime:'pEvTime',kwc:'pKwc',orient:'pOrient',tilt:'pTilt',pr:'pPr',wx:'pWx'};
+const EMBED=null; /*DATA*/
+let appRes={}, raw=null, demo=false, view='today', res='60', slots=[], allSlots=[], evOn=true, evSel={pv:[],night:[],nightAll:[]};
+
+/* ---------- GRD ---------- */
+let TAR=null,TARALL=null,TARREMOTE=null;
+function grdSel(){return TAR?TAR.grds.find(g=>g.nom===$(P.grd).value)||null:null}
+const DEFTAR={"annees":{"2026":[{"nom":"Oiken","ht":22.008,"energie":13.2,"reseau":6.048,"taxes":2.76,"pv":"trim","pvTexte":"Prix ref trim","fixe":null,"goH":1.0,"goE":0.5},{"nom":"Sinergy","ht":22.23,"energie":11.5,"reseau":7.97,"taxes":2.76,"pv":"fixe","pvTexte":"Prix fixe","fixe":8.2,"goH":0.0,"goE":0.0},{"nom":"Genedis","ht":20.6335,"energie":10.9,"reseau":6.9735,"taxes":2.76,"pv":"mens","pvTexte":"Prix ref mens","fixe":null,"goH":2.0,"goE":1.0},{"nom":"SEDRE Bovernier","ht":25.25,"energie":13.09,"reseau":9.4,"taxes":2.76,"pv":"trim","pvTexte":"Prix ref trim","fixe":null,"goH":2.1,"goE":2.1},{"nom":"SEDRE Bagne","ht":24.97,"energie":13.09,"reseau":9.12,"taxes":2.76,"pv":"trim","pvTexte":"Prix ref trim","fixe":null,"goH":2.1,"goE":2.1},{"nom":"SEDRE Sembrancher","ht":25.25,"energie":13.09,"reseau":9.4,"taxes":2.76,"pv":"trim","pvTexte":"Prix ref trim","fixe":null,"goH":2.1,"goE":2.1},{"nom":"Romande Energie Vaud","ht":28.204,"energie":14.65,"reseau":10.794,"taxes":2.76,"pv":"trim","pvTexte":"Prix ref trim","fixe":null,"goH":1.5,"goE":0.5},{"nom":"Romande Energie Bas Valais","ht":28.446,"energie":14.65,"reseau":11.036,"taxes":2.76,"pv":"trim","pvTexte":"Prix ref trim","fixe":null,"goH":1.5,"goE":0.5}],"2027":[{"nom":"Oiken","ht":21.692,"energie":12.2,"reseau":6.832,"taxes":2.66,"pv":"marche","pvTexte":"Prix marché","fixe":null,"goH":1.0,"goE":0.5},{"nom":"Sinergy","ht":20.25,"energie":11.4,"reseau":6.19,"taxes":2.66,"pv":"marche","pvTexte":"Prix marché","fixe":null,"goH":1.0,"goE":1.0},{"nom":"Genedis","ht":19.9215,"energie":10.15,"reseau":7.1115,"taxes":2.66,"pv":"marche","pvTexte":"Prix marché","fixe":null,"goH":2.0,"goE":1.0},{"nom":"SEDRE Bovernier","ht":23.63,"energie":11.57,"reseau":9.4,"taxes":2.66,"pv":"trim","pvTexte":"Prix ref trim","fixe":null,"goH":1.5,"goE":1.5},{"nom":"SEDRE Bagne","ht":23.35,"energie":11.57,"reseau":9.12,"taxes":2.66,"pv":"trim","pvTexte":"Prix ref trim","fixe":null,"goH":1.5,"goE":1.5},{"nom":"SEDRE Sembrancher","ht":23.63,"energie":11.57,"reseau":9.4,"taxes":2.66,"pv":"trim","pvTexte":"Prix ref trim","fixe":null,"goH":1.5,"goE":1.5},{"nom":"Romande Energie Vaud","ht":26.184,"energie":13.35,"reseau":10.174,"taxes":2.66,"pv":"marche","pvTexte":"Prix marché","fixe":null,"goH":1.5,"goE":0.5},{"nom":"Romande Energie Bas Valais","ht":26.369,"energie":13.35,"reseau":10.359,"taxes":2.66,"pv":"marche","pvTexte":"Prix marché","fixe":null,"goH":1.5,"goE":0.5}]}}; // tarifs intégrés (secours si ni Tarifs_GRD.xlsx ni data/tarifs.json ne sont lus)
+function initFx(){if(EMBED&&EMBED.eurchf>0){$('pFx').value=EMBED.eurchf;$('fxNote').textContent+=` Taux EUR/CHF utilisé : ${EMBED.eurchf.toFixed(4).replace('.',',')} (${EMBED.eurchfSrc||'fourni par le script'}).`}}
+const PREM_MARCHE=2027; // à partir de cette année : seuls les GRD « prix du marché » sont proposés ; avant : simulation pour tous
+function anneeCourante(){
+  const q=new URLSearchParams(location.search).get('annee');if(q&&+q>2000)return +q;
+  if(TARALL&&TARALL.force)return TARALL.force;
+  return +new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Zurich',year:'numeric'}).format(new Date());
+}
+function choisirTarifs(){
+  if(!TARALL)return null;
+  const A=TARALL.annees?TARALL.annees:{[TARALL.annee]:TARALL.grds}; // ancien format toléré
+  const ys=Object.keys(A).map(Number).sort((a,b)=>a-b);
+  const y=anneeCourante();
+  const an=ys.includes(y)?y:(ys.filter(v=>v<=y).pop()||ys[0]);
+  const simul=an<PREM_MARCHE;
+  const grds=A[an].filter(g=>simul||g.pv==='marche').map(g=>simul?Object.assign({},g,{pvReel:g.pv,pv:'marche'}):g);
+  return {annee:an,grds,simul};
+}
+function initGrd(){
+  TARALL=(EMBED&&EMBED.tarifs)?EMBED.tarifs:(TARREMOTE||DEFTAR);
+  TAR=choisirTarifs();
+  const sel=$(P.grd);
+  if(!TAR){$('grdCard').hidden=true;return}
+  const cur=sel.value;
+  sel.innerHTML='<option value="">— choisir mon GRD —</option>'+TAR.grds.map(g=>`<option value="${g.nom}">${g.nom}</option>`).join('');
+  const pref=[cur,EMBED&&EMBED.grdDefaut].find(n=>n&&TAR.grds.some(g=>g.nom===n))||'';
+  sel.value=pref;
+}
+async function loadTarifs(){ // version en ligne : data/tarifs.json (produit depuis Tarifs_GRD.xlsx)
+  if(EMBED&&EMBED.tarifs)return;
+  try{const r=await fetch('data/tarifs.json?ts='+Date.now(),{cache:'no-store'});if(!r.ok)return;
+    const j=await r.json();if(j&&(j.annees||j.grds)){TARREMOTE=j;initGrd();applyGrd();render()}}catch(e){}
+}
+function applyGrd(){
+  const g=grdSel();
+  if(g){$(P.buy).value=g.ht;$(P.goW).value=g.goH;$(P.goS).value=g.goE}
+}
+function grdState(cost){ // renvoie true si on peut donner des conseils horaires
+  const n=$('grdNotice');
+  if(!TAR){n.hidden=true;return true}
+  const g=grdSel(),vat=1.081;
+  $('grdInfo').textContent=g?`${TAR.simul?'⚠ Simulation : tarifs '+TAR.annee+', reprise du PV supposée au prix du marché comme à partir de '+PREM_MARCHE+' · ':''}${g.nom} ${TAR.annee} : énergie ${f2(g.energie)} + réseau ${f2(g.reseau)} + taxes ${f2(g.taxes)} = ${f2(g.ht)} ct/kWh HT, soit ${f2(g.ht*vat)} ct TVA incl. · reprise du PV : ${g.pvReel&&g.pvReel!=='marche'?'(actuellement '+(g.pvTexte||g.pvReel).toLowerCase()+') ':''}${({marche:'prix du marché (day-ahead)',trim:'prix de référence trimestriel',mens:'prix de référence mensuel',fixe:'prix fixe'})[g.pv]||g.pvTexte}${g.pv==='fixe'&&g.fixe!=null?' ('+f2(g.fixe)+' ct/kWh)':''} + garantie d'origine ${f2(g.goH)} ct (oct.–mars) / ${f2(g.goE)} ct (avr.–sept.)`:'';
+  if(!g){n.hidden=false;n.className='notice';n.innerHTML='<strong>Choisissez votre GRD</strong> pour obtenir des conseils : les tarifs d\'achat et de reprise du PV dépendent de votre gestionnaire de réseau.';return false}
+  if(g.pv==='marche'){n.hidden=true;return true}
+  n.hidden=false;
+  const cout=f2(g.ht*vat);
+  if(g.pv==='fixe'){
+    n.className='notice ok';
+    n.innerHTML=`<strong>${g.nom} : reprise du PV à prix fixe${g.fixe!=null?' ('+f2(g.fixe)+' ct/kWh)':''}</strong><br>Le prix de reprise ne varie pas dans la journée : il n'y a pas d'heure plus favorable qu'une autre pour injecter. Autoconsommer évite un achat à ${cout} ct/kWh (TVA incl.), c'est donc la meilleure solution en général, à toute heure.`;
+  }else{
+    const per=g.pv==='mens'?'du mois':'du trimestre';
+    n.className='notice';
+    n.innerHTML=`<strong>${g.nom} : conseils d'autoconsommation non disponibles</strong><br>Le prix de reprise du PV est un prix de référence calculé <b>rétroactivement à la fin ${per}</b> : il n'est donc pas possible de donner des conseils d'autoconsommation à l'avance, heure par heure.<br><b>Globalement, l'autoconsommation sera la plupart du temps la meilleure solution</b> (vous évitez un achat à ${cout} ct/kWh, TVA incl.).`;
+  }
+  return false;
+}
+
+/* ---------- paramètres ---------- */
+function loadParams(){}
+function saveParams(){}
+const num=k=>parseFloat($(P[k]).value)||0;
+
+/* ---------- dates (fuseau Zurich) ---------- */
+const fmtParts=new Intl.DateTimeFormat('fr-CH',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
+function parts(ts){const o={};fmtParts.formatToParts(new Date(ts*1000)).forEach(p=>o[p.type]=p.value);
+  return {date:`${o.year}-${o.month}-${o.day}`,h:(+o.hour)%24,m:+o.minute,mon:+o.month}}
+function todayStr(off=0){const d=new Date(Date.now()+off*86400000);const o=parts(d/1000);return o.date}
+let adminDates=null; // mode admin : deux jours historiques [jour 0, jour 1]
+function dateOf(off){ // robuste au changement d'heure
+  if(adminDates)return adminDates[off]||'';
+  const t=Date.now()/1000+off*86400;return parts(t).date}
+function nowP(){return adminDates?{date:adminDates[0],h:0,m:0,mon:0}:parts(Date.now()/1000)} // en admin : tout le jour 0 est « à venir »
+
+/* ---------- chargement ---------- */
+async function fetchData(){
+  if(adminDates){adminDates=null;raw=null;adminBanner()}
+  if(EMBED){raw=EMBED;demo=false;setStatus('Prix day-ahead du '+(EMBED.generated||'script Python'));render();return}
+  setStatus('Chargement des prix…');
+  const full=d=>buildSlots(d).length>=90; // jour complet (96 quarts d'heure, tolérance changement d'heure)
+  // 1) fichier du dépôt (data/dayahead.json, mis à jour chaque jour par GitHub) ; 2) à défaut, ou si « aujourd'hui » y manque, l'API Energy-Charts directement
+  let src='',gen='';
+  try{
+    const r=await fetch('data/dayahead.json?'+Date.now(),{cache:'no-store'});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const j=await r.json();
+    let q=(j.quart_heure&&j.quart_heure.length)?j.quart_heure:[];
+    if(!q.length)(j.heure||[]).forEach(e=>{const t0=Date.parse(e.t);for(let k=0;k<4;k++)q.push({t:new Date(t0+k*900000).toISOString(),eur_mwh:e.eur_mwh})}); // source horaire : 4 quarts identiques
+    raw={unix_seconds:q.map(e=>Math.round(Date.parse(e.t)/1000)),price:q.map(e=>e.eur_mwh)};
+    if(j.eur_chf>0)$('pFx').value=j.eur_chf;
+    src='fichier';gen=j.genere_le||'';
+  }catch(e){raw=null}
+  if(!raw||!full(dateOf(0))){
+    try{
+      const r=await fetch(`https://api.energy-charts.info/price?bzn=CH&start=${dateOf(0)}&end=${dateOf(2)}`);
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      const a=await r.json();
+      if(a&&a.unix_seconds){raw=a;src='API';gen=''}
+    }catch(e){}
+  }
+  if(!raw){setStatus('Prix indisponibles : réessayez dans quelques minutes.',true);render();return}
+  demo=false;
+  const hasTomorrow=full(dateOf(1));
+  setStatus((src==='fichier'?'Prix day-ahead (mise à jour du '+(gen?gen.slice(8,10)+'.'+gen.slice(5,7)+' à '+gen.slice(11,16):'jour')+')':'Prix chargés à '+new Date().toLocaleTimeString('fr-CH',{hour:'2-digit',minute:'2-digit'}))
+    +(hasTomorrow?'':' · prix de demain attendus vers 12 h 45 : la page se met à jour toute seule'));
+  render();
+}
+function setStatus(t,err){const s=$('status');s.textContent=t;s.className='status'+(err?' err':'')}
+
+/* ---------- calcul ---------- */
+function buildSlots(date){
+  const sunDD=sunWindow(date);
+  return buildSlots0(date).map(s=>({...s,date,isDay:s.mid>=sunDD.dayFrom&&s.mid<=sunDD.dayTo}));
+}
+function buildSlots0(date){
+  if(!raw||!raw.unix_seconds)return [];
+  const fx=num('fx'), mon=+date.slice(5,7);
+  const go=(mon>=10||mon<=3)?num('goW'):num('goS');
+  const cost=num('buy')*1.081; // TVA 8,1 % (particuliers)
+  const out=[],sunD=sunWindow(date);
+  raw.unix_seconds.forEach((ts,i)=>{
+    const p=parts(ts);
+    const v=raw.price[i];
+    if(p.date!==date||v==null)return;
+    const spot=v*fx/10;            // ct/kWh
+    out.push({ts,h:p.h,m:p.m,idx:p.h*4+p.m/15,span:1,spot,inj:spot+go,go,cost,prod:prodKw(ts,p.h+p.m/60+.125,sunD)});
+  });
+  out.sort((a,b)=>a.ts-b.ts);
+  if(res==='15')return out.map(s=>({...s,mid:s.h+s.m/60+.125}));
+  const by={};out.forEach(s=>(by[s.h]=by[s.h]||[]).push(s));
+  return Object.keys(by).map(Number).sort((a,b)=>a-b).filter(h=>by[h].length===4).map(h=>{
+    const q=by[h],a=k=>q.reduce((x,s)=>x+s[k],0)/4;
+    return {ts:q[0].ts,h,m:0,idx:h*4,span:4,spot:a('spot'),inj:a('inj'),go:q[0].go,cost:q[0].cost,prod:a('prod'),mid:h+.5};
+  });
+}
+function sunWindow(date){ // lever/coucher du soleil en heure locale, Valais (46.2°N, 7.4°E)
+  const lat=46.2*Math.PI/180, lon=7.4;
+  const d=new Date(date+'T12:00:00Z');
+  const doy=Math.floor((d-Date.UTC(d.getUTCFullYear(),0,0))/86400000);
+  const g=2*Math.PI/365*(doy-1+(12-12)/24);
+  const decl=0.006918-0.399912*Math.cos(g)+0.070257*Math.sin(g)-0.006758*Math.cos(2*g)+0.000907*Math.sin(2*g)-0.002697*Math.cos(3*g)+0.00148*Math.sin(3*g);
+  const eot=229.18*(0.000075+0.001868*Math.cos(g)-0.032077*Math.sin(g)-0.014615*Math.cos(2*g)-0.040849*Math.sin(2*g)); // minutes
+  const cosH=(Math.sin(-0.833*Math.PI/180)-Math.sin(lat)*Math.sin(decl))/(Math.cos(lat)*Math.cos(decl));
+  const H=Math.acos(Math.max(-1,Math.min(1,cosH)))*180/Math.PI/15; // demi-journée en heures
+  const utcH=+new Intl.DateTimeFormat('en-GB',{timeZone:TZ,hour:'2-digit',hour12:false}).format(d); // 13 ou 14 si 12:00Z
+  const off=utcH-12; // décalage UTC local (1 = hiver, 2 = été)
+  const noon=12+off-lon/15-eot/60;
+  const rise=noon-H, set=noon+H;
+  const dayFrom=rise-0.25, dayTo=set+0.25; // heures PV = jour ; hors PV = le reste (priorité 2)
+  return {rise,set,noon,decl,from:dayFrom,to:dayTo,dayFrom,dayTo};
+}
+/* ---------- production PV ---------- */
+let pvMap=null, PVDATA=(EMBED&&EMBED.pv)?EMBED.pv:null; // prévision de rayonnement : fournie par le script, ou lue chez Open-Meteo par le navigateur
+function buildPvMap(){pvMap={};if(PVDATA)PVDATA.unix.forEach((t,i)=>{if(PVDATA.ghi[i]!=null)pvMap[t]={ghi:PVDATA.ghi[i],dhi:PVDATA.dhi[i],dni:PVDATA.dni[i]}})}
+const METEO_LAT=46.24, METEO_LON=7.38; // Valais central (comme le script)
+async function fetchMeteo(){
+  if(EMBED&&EMBED.pv)return;
+  try{
+    const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${METEO_LAT}&longitude=${METEO_LON}&minutely_15=shortwave_radiation,diffuse_radiation,direct_normal_irradiance&timeformat=unixtime&timezone=Europe%2FZurich&forecast_days=3`);
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const d=(await r.json()).minutely_15;
+    if(!d||!d.time||!d.time.length)throw new Error('réponse vide');
+    PVDATA={unix:d.time,ghi:d.shortwave_radiation,dhi:d.diffuse_radiation,dni:d.direct_normal_irradiance};
+    pvMap=null;if(!adminDates)render();
+  }catch(e){/* sans prévision : ciel clair estimé */}
+}
+function sunPos(sun,hLocal){
+  const lat=46.2*Math.PI/180,H=(hLocal-sun.noon)*15*Math.PI/180,d=sun.decl;
+  const sinAlt=Math.sin(lat)*Math.sin(d)+Math.cos(lat)*Math.cos(d)*Math.cos(H);
+  const alt=Math.asin(Math.max(-1,Math.min(1,sinAlt)));
+  const azS=Math.atan2(Math.sin(H),Math.cos(H)*Math.sin(lat)-Math.tan(d)*Math.cos(lat)); // depuis le sud, + vers l'ouest
+  return {sinAlt,alt,azS};
+}
+function irr(ts,sun,hLocal){ // composantes du rayonnement (W/m²)
+  if(!pvMap)buildPvMap();
+  const wx=$(P.wx).value,sp=sunPos(sun,hLocal);
+  if(wx==='auto'&&!adminDates&&pvMap[ts])return {c:pvMap[ts],sp};
+  const f=wx==='auto'?1:parseFloat(wx);
+  if(sp.sinAlt<=0.02)return {c:{dni:0,dhi:0,ghi:0},sp};
+  const dni=1000*Math.pow(0.7,Math.pow(1/sp.sinAlt,0.678))*f, dhi=(0.1*dni*sp.sinAlt+0.05*dni);
+  return {c:{dni,dhi,ghi:dni*sp.sinAlt+dhi},sp};
+}
+function plane(c,sp,tilt,az){ // rayonnement sur un plan incliné (modèle isotrope, albédo 0,2)
+  const t=tilt*Math.PI/180,pa=az*Math.PI/180;
+  const cosI=sp.sinAlt>0.02?Math.max(0,sp.sinAlt*Math.cos(t)+Math.cos(sp.alt)*Math.sin(t)*Math.cos(sp.azS-pa)):0;
+  return c.dni*cosI+c.dhi*(1+Math.cos(t))/2+c.ghi*0.2*(1-Math.cos(t))/2;
+}
+const DEF_TILT={S:30,EO:15,VEO:90,V:90}, ORI={S:'plein sud',EO:'est-ouest',VEO:'vertical est-ouest',V:'vertical plein sud (façade)'};
+function pvGeom(){
+  const o=$(P.orient).value,raw=$(P.tilt).value.trim();
+  let t=raw===''?DEF_TILT[o]:parseFloat(raw);
+  if(!isFinite(t))t=DEF_TILT[o];
+  return {o,t:Math.max(0,Math.min(90,t)),def:raw===''||!isFinite(parseFloat(raw))};
+}
+function prodKw(ts,hLocal,sun){
+  const k=num('kwc')*num('pr')/1000,{c,sp}=irr(ts,sun,hLocal),G=pvGeom();
+  const g=(G.o==='EO'||G.o==='VEO')?0.5*plane(c,sp,G.t,-90)+0.5*plane(c,sp,G.t,90):plane(c,sp,G.t,0);
+  return k*g;
+}
+function prodSource(){return ($(P.wx).value==='auto'&&PVDATA&&!adminDates)?'prévision météo':($(P.wx).value==='auto'?'ciel clair (pas de prévision)':'estimation '+$(P.wx).selectedOptions[0].text.toLowerCase())}
+function pvInfo(){const G=pvGeom();$('pvInfo').textContent=`${num('kwc')} kWc, ${ORI[G.o]}, inclinaison ${G.t}°${G.def?' (valeur par défaut, non renseignée)':''}. Source de production : ${prodSource()}.`}
+
+const hh=x=>{let h=Math.floor(x),m=Math.round((x-h)*60);if(m===60){h++;m=0}return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')};
+const f1=x=>x.toFixed(1).replace('.',',');
+const f2=x=>x.toFixed(2).replace('.',',');
+
+/* ---------- rendu ---------- */
+function render(){
+  const okGrd=grdState();
+  $('appBody').hidden=!okGrd;
+  if(!okGrd)return;
+  const date=dateOf(view==='today'?0:1);
+  slots=buildSlots(date);
+  allSlots=[...buildSlots(dateOf(0)).map(s=>({...s,dayIdx:0})),...buildSlots(dateOf(1)).map(s=>({...s,dayIdx:1}))];
+  $('chartTitle').textContent='Que faire de mon courant solaire, '+(res==='15'?"quart d'heure par quart d'heure":'heure par heure')+' ?';
+  pvInfo();updBtns();
+  $('bToday').classList.toggle('on',view==='today');
+  $('bTomorrow').classList.toggle('on',view==='tomorrow');
+  if(!slots.length){
+    $('kpis').innerHTML='';$('chart').innerHTML='';$('strip').innerHTML='';
+    $('advice').innerHTML=`<div class="tip neg"><strong>Pas de données pour le ${date}</strong>${view==='tomorrow'?'Les prix de demain sont publiés vers 12 h 45 ; la page se met à jour automatiquement dès leur publication.':'Utilisez « Actualiser » ou la saisie manuelle ci-dessous.'}</div>`;
+    return;
+  }
+  const cost=slots[0].cost, sun=sunWindow(date);
+  const inSun=s=>s.mid>=sun.from&&s.mid<=sun.to;
+  const sunSlots=slots.filter(inSun);
+  const avgInj=a=>a.length?a.reduce((x,s)=>x+s.inj,0)/a.length:NaN;
+  const sellNow=slots.filter(s=>s.inj>cost);
+  const neg=slots.filter(s=>s.spot<0);
+  const maxS=slots.reduce((a,b)=>b.inj>a.inj?b:a), minS=slots.reduce((a,b)=>b.inj<a.inj?b:a);
+
+  $('kpis').innerHTML=`
+    <div class="kpi"><b>${f2(cost)} ct</b><span>coût évité par kWh autoconsommé (TVA incl.)</span></div>
+    <div class="kpi"><b>${sunSlots.length?f2(avgInj(sunSlots)):'–'} ct</b><span>injection moyenne aux heures PV (${hh(sun.from)}–${hh(sun.to)})</span></div>
+    <div class="kpi"><b>${f2(maxS.inj)} ct</b><span>injection max à ${hh(maxS.h+maxS.m/60)}</span></div>
+    <div class="kpi"><b>${f2(minS.inj)} ct</b><span>injection min à ${hh(minS.h+minS.m/60)}</span></div>
+    <div class="kpi"><b>≈ ${Math.round(slots.reduce((x,s)=>x+s.prod*s.span*.25,0))} kWh</b><span>production PV estimée (pic ${f1(Math.max(...slots.map(s=>s.prod)))} kW) – ${prodSource()}</span></div>`;
+
+  evSel=evPlan(cost);
+  appRes=appPlans(cost);
+  {const two=evSel.pv.length>0;
+   $('legEv').style.display=(evOn&&two)?'':'none';
+   $('legEv2').style.display=(evOn&&evSel.nightAll.length)?'':'none';
+   $('legApp').style.display=(['Wl','Lv'].some(k=>{const A2=appRes[k];return A2.best&&A2.best.w[0].date===date}))?'':'none';
+   $('legEv2').innerHTML=`<i style="background:transparent;border:2px solid var(--keep)"></i>${two?'② ':'① '}🌙 Priorité ${two?'2':'1'} : heures sans PV (réseau)`;}
+  drawChart(date,cost,sun);
+  $('strip').innerHTML=slots.map(s=>`<div style="flex:${s.span};background:${s.spot<0?'var(--neg)':s.inj>cost?'var(--sell)':'var(--keep)'};opacity:${inSun(s)?1:.35}"></div>`).join('');
+  advise(date,cost,sun,sunSlots,sellNow,neg,avgInj);
+}
+
+
+function inAvail(mid,eF,eT){return eF<=eT?(mid>=eF&&mid<=eT):(mid>=eF||mid<=eT)}
+const MINKW=1.4; // puissance minimale d'une borne (6 A monophasé)
+function evDeadH(){const [h,m]=(($(P.evTime).value)||'07:00').split(':').map(Number);return h+(m||0)/60}
+function evPlan(cost){
+  const evK=$(P.evOn).value==='1'?num('evKwh'):0,evKw=num('evKw'),evDay=num('evDay'),base=0,dead=evDay*24+evDeadH();
+  const np=nowP(),nowKey=np.h+np.m/60; // aujourd'hui = jour 0
+  const R={evK,evKw,evDay,evTime:$(P.evTime).value||'07:00',deadKey:dead,base,pv:[],night:[],nightAll:[],carPw:{},kwhPV:0,kwhN:0,avgPV:0,mn:NaN,hasPVwin:false,reason:'',restH:0,short:0,missing:false,hrs:0,startKey:NaN,late:false};
+  if(!(evK>0&&evKw>0)||!allSlots.length)return R;
+  if(dead<=nowKey){R.reason='passe';return R}
+  R.hrs=evK/evKw;R.startKey=dead-R.hrs;R.late=R.startKey<nowKey; // début de charge continue au plus tard
+  R.missing=evDay===1&&!allSlots.some(s=>s.dayIdx===1);
+  const sp=allSlots[0].span,q=sp*.25;
+  const avail=allSlots.filter(s=>{const st=s.dayIdx*24+s.h+s.m/60,en=st+q;return en>nowKey&&en<=dead+1e-6});
+  const sunAv=avail.filter(s=>s.isDay);
+  R.hasPVwin=sunAv.length>0;
+  if(sunAv.length)R.mn=Math.min(...sunAv.map(s=>s.inj));
+  const priced=sunAv.filter(s=>s.inj<cost);
+  const cand=priced.filter(s=>s.prod-base>=MINKW);
+  if(priced.length&&!cand.length)R.reason='surplus';
+  else if(sunAv.length&&!priced.length)R.reason='prix';
+  let acc=0,wsum=0,pick=[];
+  for(const s of cand.slice().sort((a,b)=>a.inj-b.inj)){
+    if(acc>=evK-0.01)break;
+    const e=Math.min(evKw,s.prod-base)*q;
+    pick.push(s);acc+=e;wsum+=e*s.inj;R.carPw[s.ts]=Math.min(evKw,s.prod-base);
+  }
+  R.pv=pick.sort((a,b)=>a.dayIdx-b.dayIdx||a.idx-b.idx);
+  R.kwhPV=Math.min(evK,acc);
+  if(acc>0)R.avgPV=wsum/acc;
+  const rest=evK-R.kwhPV;
+  const nights=avail.filter(s=>!s.isDay);
+  R.nightAll=nights; // priorité 2 : toujours disponible
+  if(rest>0.01){
+    R.restH=rest/evKw;
+    const nN=Math.ceil(rest/evKw/q);
+    R.night=nights.slice().sort((a,b)=>a.spot-b.spot).slice(0,Math.min(nN,nights.length)).sort((a,b)=>a.dayIdx-b.dayIdx||a.idx-b.idx);
+    R.kwhN=Math.min(rest,R.night.length*q*evKw);
+  }
+  R.short=Math.max(0,evK-R.kwhPV-R.kwhN);
+  return R;
+}
+function evStartTxt(E){
+  if(!(E.hrs>0)||E.reason==='passe')return '';
+  const dk=Math.floor(E.startKey/24),tk=E.startKey-dk*24;
+  const hd=E.hrs>=2?`${f1(E.hrs)} h`:`${Math.round(E.hrs*60)} min`;
+  if(E.late)return ` <b>⏱ Début de recharge :</b> ${f1(E.evK)} kWh à ${f1(E.evKw)} kW demandent ${hd} de charge continue : l'objectif n'est plus atteignable à temps, <b>branchez et démarrez dès maintenant</b>.`;
+  return ` <b>⏱ Début de recharge pour atteindre l'objectif :</b> ${f1(E.evK)} kWh à ${f1(E.evKw)} kW = ${hd} de charge ; en charge continue, démarrez <b>au plus tard ${dk<=0?"aujourd'hui":'demain'} à ${hh(tk)}</b> pour être prêt à ${E.evTime}. Les créneaux prioritaires ci-dessus restent les moins chers : s'ils ne suffisent pas, c'est ce départ qui garantit l'objectif.`;
+}
+function appPlan(k,cost,used){ // k = 'Wl' ou 'Lv' ; used = surplus déjà pris par les autres consommateurs
+  const on=$(P[k+'On']).value==='1',kwh=num(k+'Kwh'),dur=num(k+'H'),day=num(k+'Day'),base=0;
+  const R={on,kwh,dur,day,best:null,worst:null,grid:kwh*cost/100,n:0,P:0,note:''};
+  if(!on||!(kwh>0)||!(dur>0)||!allSlots.length)return R;
+  const sp=allSlots[0].span,q=sp*.25,n=Math.max(1,Math.ceil(dur/q)),Pw=kwh/(n*q);
+  R.n=n;R.P=Pw;
+  const np=nowP(),nowKey=np.h+np.m/60;
+  const L=allSlots.filter(s=>s.dayIdx===day).sort((a,b)=>a.idx-b.idx);
+  const car=(evSel&&evSel.carPw)||{},cands=[];
+  for(let i=0;i+n<=L.length;i++){
+    const w=L.slice(i,i+n);
+    if(w[n-1].idx-w[0].idx!==(n-1)*sp)continue;
+    if(day===0&&w[0].h+w[0].m/60<nowKey-q+1e-6)continue;
+    let c=0,pvE=0;
+    for(const s of w){const sur=Math.max(0,s.prod-base-(car[s.ts]||0)-((used&&used[s.ts])||0)),pv=Math.min(Pw,sur);pvE+=pv*q;c+=(pv*s.inj+(Pw-pv)*cost)*q/100}
+    const cand={w,c,pvE,ovl:w.some(s=>s.isDay),spot:w.reduce((x,s)=>x+s.spot,0)/n};
+    const better=(a,b)=>a.c<b.c-1e-6||(Math.abs(a.c-b.c)<=1e-6&&((!a.ovl&&b.ovl)||(a.ovl===b.ovl&&a.spot<b.spot-1e-9)));
+    if(!R.best||better(cand,R.best))R.best=cand;
+    cands.push(cand);
+    if(!R.worst||c>R.worst.c)R.worst=cand;
+  }
+  if(R.best){ // créneau favorable qui démarre le plus tôt (et non le meilleur absolu, souvent en fin de journée)
+    const ref=R.best,thr=ref.c+Math.max(0.005,0.1*(R.grid-ref.c));
+    let fav=cands.filter(x=>x.c<=thr+1e-9);
+    if(R.grid-ref.c<0.005&&fav.some(x=>!x.ovl))fav=fav.filter(x=>!x.ovl);
+    R.best=fav[0]; // cands est déjà en ordre chronologique
+  }
+  if(R.best&&used)for(const s of R.best.w){const sur=Math.max(0,s.prod-base-(car[s.ts]||0)-(used[s.ts]||0));used[s.ts]=(used[s.ts]||0)+Math.min(Pw,sur)}
+  R.free=L.filter(s=>!s.isDay&&(day!==0||s.h+s.m/60>=nowKey-q+1e-6)); // heures sans production PV
+  R.mnInj=L.filter(s=>s.isDay).reduce((m,s)=>Math.min(m,s.inj),Infinity);
+  return R;
+}
+function appPlans(cost){const used={},o={};['Wl','Lv'].forEach(k=>{o[k]=appPlan(k,cost,used)});return o}
+function rangesDay(list){const o=[];[0,1].forEach(d=>{const l=list.filter(s=>s.dayIdx===d);if(l.length)o.push(`${d?'demain':"aujourd'hui"} ${ranges(l).join(', ')}`)});return o.join(' ; ')}
+function ranges(list){ // fusionne les quarts d'heure contigus
+  const r=[];let a=null,p=null;
+  list.forEach(s=>{if(a&&s.idx===p.idx+p.span){p=s}else{if(a)r.push([a,p]);a=s;p=s}});
+  if(a)r.push([a,p]);
+  return r.map(([x,y])=>`${hh(x.h+x.m/60)}–${hh(y.h+y.m/60+y.span*.25)}`);
+}
+
+function advise(date,cost,sun,sunSlots,sellNow,neg,avgInj){
+  const A=[];
+  // 1. règle de base
+  const sunSell=sunSlots.filter(s=>s.inj>cost);
+  if(sunSlots.length&&!sunSell.length){
+    A.push(['ok','Aux heures de soleil, autoconsommez',`Le coût évité (${f2(cost)} ct) dépasse partout l'injection (max ${f2(Math.max(...sunSlots.map(s=>s.inj)))} ct) : chaque kWh solaire consommé chez vous rapporte plus que vendu.`]);
+  }else if(sunSell.length){
+    A.push(['sell','Injecter vaut mieux que consommer',`Aux heures PV, l'injection dépasse ${f2(cost)} ct sur : ${ranges(sunSell).join(', ')}. Évitez d'y consommer le solaire (laissez-le partir sur le réseau).`]);
+  }
+  // 3. vente / batterie
+  if(sellNow.length){
+    A.push(['sell','Créneaux où l\'énergie vaut le plus cher',`Prix d'injection supérieur au tarif d'achat : ${ranges(sellNow).join(', ')}. Avec une batterie : déchargez/injectez ici plutôt que d'alimenter la maison au réseau.`]);
+  }
+  // 4. négatifs
+  if(neg.length){
+    A.push(['neg','Prix spot négatif',`Spot négatif sur : ${ranges(neg).join(', ')}. Consommez tout ce que vous pouvez (charge, ECS, préchauffage) ou plafonnez l'injection. Selon votre contrat, l'injection peut ne pas être rémunérée.`]);
+  }
+  // 4b. véhicule électrique
+  const E=evPlan(cost);
+  if(E.evK>0&&E.evKw>0){
+    const title='🚗 Recharge du véhicule électrique';
+    const lab=`${E.evDay?'demain':"aujourd'hui"} à ${E.evTime}`;
+    const note=(E.missing?' Les prix de demain ne sont pas encore publiés : le plan sera à revoir après 12 h 45.':'')+(E.short>0.05?` Attention : seuls ${f1(E.evK-E.short)} kWh sur ${f1(E.evK)} peuvent être chargés avant ${lab} avec cette borne.`:'');
+    if(E.reason==='passe'){
+      A.push(['neg',title,`L'échéance (${lab}) est déjà dépassée : choisissez-en une autre dans « Ma voiture ».`]);
+    }else if(E.pv.length){
+      const saving=(cost-E.avgPV)*E.kwhPV/100;
+      let txt=`<b>Priorité 1 – sur le solaire :</b> <b>${rangesDay(E.pv)}</b> (${f1(E.kwhPV)} kWh d'après le surplus PV prévu). Vous renoncez à ${f2(E.avgPV)} ct/kWh d'injection au lieu de payer ${f2(cost)} ct au réseau, soit environ <b>${saving.toFixed(2).replace('.',',')} CHF</b> d'économie.`;
+      if(E.night.length)txt+=` <b>Priorité 2 – hors PV :</b> pour les ${f1(E.evK-E.kwhPV)} kWh restants (${f1(E.restH)} h de charge), toutes les heures sans PV avant ${lab} : <b>${rangesDay(E.nightAll)}</b>, au tarif fixe de ${f2(cost)} ct. Si votre borne peut choisir, privilégiez ${rangesDay(E.night)} (spot le plus bas).`;
+      if(neg.length)txt+=` Prix négatifs : charge gratuite à ces moments, chargez à pleine puissance.`;
+      A.push([E.night.length?'':'ok',title,txt+evStartTxt(E)+note]);
+    }else if(E.nightAll.length){
+      const why=E.reason==='surplus'?`Le prix serait intéressant, mais la production PV prévue reste sous ${MINKW} kW, le minimum d'une borne : le soleil ne peut pas alimenter la voiture.`:E.reason==='prix'?`Pendant le soleil, l'injection rapporte au minimum ${f2(E.mn)} ct/kWh, plus que les ${f2(cost)} ct du réseau : autoconsommer pour la voiture vous ferait perdre ${((E.mn-cost)*E.evK/100).toFixed(2).replace('.',',')} CHF sur ${E.evK} kWh.`:`Aucune heure de soleil avant ${lab}.`;
+      A.push(['',title,`${why} <b>Priorité 1 – hors PV :</b> rechargez pendant toutes les heures sans PV avant ${lab} : <b>${rangesDay(E.nightAll)}</b> (${f1(E.restH)} h de charge nécessaires). Au tarif fixe, le coût est de ${f2(cost)} ct/kWh quelle que soit l'heure${E.night.length?` ; si votre borne peut choisir, privilégiez ${rangesDay(E.night)} (spot le plus bas)`:''}.${evStartTxt(E)}${note}`]);
+    }else{
+      A.push(['',title,`Aucun créneau de charge disponible avant ${lab}.${evStartTxt(E)}${note}`]);
+    }
+  }
+  // 4c. lave-linge / lave-vaisselle
+  [['Wl','🧺 Lave-linge'],['Lv','🍽️ Lave-vaisselle']].forEach(([k,title])=>{
+    const Ap=appRes[k];
+    if(!Ap.on||!(Ap.kwh>0))return;
+    const dl=Ap.day?'demain':"aujourd'hui";
+    if(!Ap.best){A.push(['',title,`Plus de créneau assez long ${dl} pour un cycle de ${f1(Ap.dur)} h. Choisissez un autre jour dans le réglage.`]);return}
+    const w=Ap.best.w,q=w[0].span*.25;
+    const t0=hh(w[0].h+w[0].m/60),t1=hh(w[Ap.n-1].h+w[Ap.n-1].m/60+q);
+    const pct=Math.round(Ap.best.pvE/Ap.kwh*100),gain=Ap.grid-Ap.best.c;
+    if(gain<0.005){
+      const why=Ap.mnInj>=cost?`l'injection rapporte au minimum ${f2(Ap.mnInj)} ct/kWh, plus que les ${f2(cost)} ct du réseau : autoconsommer vous ferait perdre de l'argent`:`le soleil ne couvre pas le cycle à un prix plus bas que le réseau`;
+      const free=Ap.free.length?`${dl} ${ranges(Ap.free).join(', ')}`:'';
+      A.push(['sell',title,`<b>Ne le lancez pas quand votre PV produit</b> : ${why}. Lancez-le hors production PV${free?` (<b>${free}</b>)`:''}${Ap.best.ovl?'':`, dès <b>${t0}</b> (premier créneau sans production PV)`}. Au tarif fixe, le cycle de ${f1(Ap.kwh)} kWh coûte environ ${Ap.grid.toFixed(2).replace('.',',')} CHF à toute heure.`]);
+    }else{
+      A.push([pct>=50?'ok':'',title,`Lancez le cycle ${dl} à <b>${t0}</b> (fin vers ${t1}) : environ <b>${pct} %</b> de l'énergie vient de votre PV. Coût estimé ${Ap.best.c.toFixed(2).replace('.',',')} CHF au lieu de ${Ap.grid.toFixed(2).replace('.',',')} CHF au réseau, soit <b>${gain.toFixed(2).replace('.',',')} CHF</b> d'économie. Puissance moyenne supposée : ${f1(Ap.P)} kW.`]);
+    }
+  });
+  // 5. recharge réseau bon marché
+  const cheap=slots.slice().sort((a,b)=>a.inj-b.inj)[0];
+  const exp=slots.slice().sort((a,b)=>b.inj-a.inj)[0];
+  A.push(['',`Écart de prix du jour : ${f2(exp.inj-cheap.inj)} ct/kWh`,`De ${f2(cheap.inj)} ct (${hh(cheap.h+cheap.m/60)}) à ${f2(exp.inj)} ct (${hh(exp.h+exp.m/60)}). Plus l'écart est grand, plus piloter charge et batterie est rentable.`]);
+  $('advice').innerHTML=A.map(([c,t,b])=>`<div class="tip ${c}"><strong>${t}</strong>${b}</div>`).join('');
+}
+
+/* ---------- graphique ---------- */
+function monoPath(p){ // interpolation cubique monotone (pas de dépassement)
+  const n=p.length;if(n<2)return '';
+  const dx=[],m=[],t=new Array(n);
+  for(let i=0;i<n-1;i++){dx[i]=p[i+1][0]-p[i][0];m[i]=(p[i+1][1]-p[i][1])/dx[i]}
+  t[0]=m[0];t[n-1]=m[n-2];
+  for(let i=1;i<n-1;i++)t[i]=m[i-1]*m[i]<=0?0:(m[i-1]+m[i])/2;
+  for(let i=0;i<n-1;i++){if(m[i]===0){t[i]=0;t[i+1]=0}else{const a=t[i]/m[i],b=t[i+1]/m[i],q=a*a+b*b;if(q>9){const k=3/Math.sqrt(q);t[i]=k*a*m[i];t[i+1]=k*b*m[i]}}}
+  let d='M'+p[0][0]+' '+p[0][1];
+  for(let i=0;i<n-1;i++){const h=dx[i]/3;d+=` C${p[i][0]+h} ${p[i][1]+t[i]*h} ${p[i+1][0]-h} ${p[i+1][1]-t[i+1]*h} ${p[i+1][0]} ${p[i+1][1]}`}
+  return d;
+}
+function drawChart(date,cost,sun){
+  const W=900,H=330,L=44,R=40,T=14,B=30,iw=W-L-R,ih=H-T-B;
+  const vals=slots.map(s=>s.inj).concat([cost,0]);
+  let lo=Math.min(...vals),hi=Math.max(...vals);
+  lo=Math.floor(Math.min(lo,0)/5)*5;hi=Math.ceil((hi+1)/5)*5;
+  const x=i=>L+i/96*iw, y=v=>T+(hi-v)/(hi-lo)*ih;
+  let g='';
+  // heures de soleil
+  g+=`<rect x="${L+sun.from/24*iw}" y="${T}" width="${(sun.to-sun.from)/24*iw}" height="${ih}" fill="var(--sun)"/>`;
+  // grille Y
+  for(let v=lo;v<=hi;v+=5){g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--mut)">${v}</text>`}
+  for(let h=0;h<=24;h+=3){g+=`<text x="${L+h/24*iw}" y="${H-10}" text-anchor="middle" font-size="11" fill="var(--mut)">${h}h</text>`}
+  let late='';
+  // zone de recharge VE
+  const bw=iw/96, dd=slots[0].date, sel=l=>(l||[]).filter(s=>s.date===dd);
+  if(evOn&&evSel.evK>0){
+    const zones=(list,col,icon,label)=>{
+      let grp=[],cur=null;
+      list.forEach(s=>{if(cur&&s.idx===cur.end){cur.end=s.idx+s.span}else{cur={start:s.idx,end:s.idx+s.span};grp.push(cur)}});
+      grp.forEach(r=>{
+        const x0=x(r.start),w=(r.end-r.start)*bw;
+        g+=`<rect x="${x0}" y="${T}" width="${w}" height="${ih}" fill="${col}" fill-opacity=".16" stroke="${col}" stroke-width="2" stroke-dasharray="5 3" rx="3"/>`;
+        g+=`<text x="${x0+w/2}" y="${T+20}" text-anchor="middle" font-size="${w>60?20:16}">${icon}</text>`;
+        if(w>90)g+=`<text x="${x0+w/2}" y="${T+38}" text-anchor="middle" font-size="12" font-weight="600" fill="${col}">${label}</text>`;
+      });
+    };
+    zones(sel(evSel.pv),'var(--ok)','🚗','① Priorité 1 : sur le PV');
+    zones(sel(evSel.nightAll),'var(--keep)','🌙',evSel.pv.length?'② Priorité 2 : hors PV':'① Priorité 1 : hors PV');
+    if(evSel.reason!=='passe'&&evSel.hrs>0){
+      const vd=view==='today'?0:1,np2=nowP(),nk=np2.h+np2.m/60;
+      let sk=evSel.late?nk:evSel.startKey;
+      if(Math.floor(sk/24)===vd||(evSel.late&&vd===0)){
+        const xs=L+Math.max(0,sk-vd*24)/24*iw,txt=evSel.late?'▶ démarrer maintenant':'▶ début au plus tard '+hh(sk-vd*24);
+        late+=`<line x1="${xs}" x2="${xs}" y1="${T}" y2="${T+ih}" stroke="var(--bad,#c0392b)" stroke-width="2" stroke-dasharray="2 3"/><text x="${Math.min(xs+4,W-R-150)}" y="${T+ih+ -40}" font-size="12" font-weight="700" fill="var(--bad,#c0392b)" stroke="#fff" stroke-width="4" paint-order="stroke">${txt}</text>`;
+      }
+    }
+    if(evSel.reason!=='passe'&&evSel.evDay===(view==='today'?0:1)){
+      const dh=evSel.deadKey-evSel.evDay*24,xd=L+dh/24*iw;
+      late+=`<line x1="${xd}" x2="${xd}" y1="${T}" y2="${T+ih}" stroke="var(--ink)" stroke-width="2"/><text x="${Math.min(xd+4,W-R-70)}" y="${T+ih-6}" font-size="12" font-weight="600" fill="var(--ink)">🏁 prête à ${evSel.evTime}</text>`;
+    }
+  }
+  [['Wl','🧺'],['Lv','🍽️']].forEach(([k,ic])=>{
+    const Ap=appRes[k];
+    if(!Ap||!Ap.best||Ap.best.w[0].date!==slots[0].date)return;
+    const horsPV=Ap.grid-Ap.best.c<0.005;
+    const list=horsPV?Ap.free.filter(s=>s.date===slots[0].date):Ap.best.w;
+    const col=horsPV?'var(--keep)':'var(--ok)';
+    let grp=[],cur=null;
+    list.forEach(s=>{if(cur&&s.idx===cur.end){cur.end=s.idx+s.span}else{cur={start:s.idx,end:s.idx+s.span};grp.push(cur)}});
+    grp.forEach(r=>{g+=`<rect x="${x(r.start)}" y="${T}" width="${(r.end-r.start)*bw}" height="${ih}" fill="${col}" fill-opacity=".10" rx="3"/>`});
+  });
+  // barres
+  slots.forEach(s=>{
+    const col=s.spot<0?'var(--neg)':s.inj>cost?'var(--sell)':'var(--keep)';
+    const y0=y(0),y1=y(s.inj);
+    g+=`<rect data-i="${s.idx}" x="${x(s.idx)+.4}" y="${Math.min(y0,y1)}" width="${bw*s.span-.8}" height="${Math.max(1,Math.abs(y0-y1))}" fill="${col}"/>`;
+  });
+  // production PV (axe de droite), courbe lissée
+  const maxP=Math.max(0,...slots.map(s=>s.prod));
+  if(maxP>0.05){
+    const ym=Math.max(1,Math.ceil(maxP)),y2=v=>T+ih*(1-v/ym);
+    const pts=slots.map(s=>[x(s.idx+s.span/2),y2(Math.max(0,s.prod))]);
+    pts.unshift([L,pts[0][1]]);pts.push([W-R,pts[pts.length-1][1]]);
+    const d=monoPath(pts);
+    g+=`<path d="${d} L${W-R} ${y2(0)} L${L} ${y2(0)} Z" fill="var(--pv)" fill-opacity=".10"/><path d="${d}" fill="none" stroke="var(--pv)" stroke-width="2.4" stroke-linejoin="round"/>`;
+    for(let v=0;v<=ym;v+=ym>6?Math.ceil(ym/4):1)g+=`<text x="${W-R+5}" y="${y2(v)+4}" font-size="11" fill="var(--pv)">${v}</text>`;
+    g+=`<text x="${W-R+5}" y="10" font-size="11" fill="var(--pv)">kW</text>`;
+  }
+  [['Wl','🧺'],['Lv','🍽️']].forEach(([k,ic],ai)=>{
+    const Ap=appRes[k];
+    if(!Ap.best||Ap.best.w[0].date!==slots[0].date)return;
+    const w=Ap.best.w,x0=x(w[0].idx),ww=(w[w.length-1].idx+w[0].span-w[0].idx)*bw;
+    late+=`<rect x="${x0}" y="${T+ih-34-ai*34}" width="${ww}" height="28" rx="5" fill="var(--card)" fill-opacity=".75" stroke="var(--ink)" stroke-width="2"/><text x="${x0+ww/2}" y="${T+ih-14-ai*34}" text-anchor="middle" font-size="18">${ic}</text>`;
+  });
+  g+=late;
+  // ligne coût évité
+  g+=`<line x1="${L}" x2="${W-R}" y1="${y(cost)}" y2="${y(cost)}" stroke="var(--ink)" stroke-width="2" stroke-dasharray="6 4"/>
+      <text x="${L+sun.from/24*iw+6}" y="${y(cost)+16}" text-anchor="start" font-size="12" font-weight="600" fill="var(--ink)">Coût évité ${f2(cost)} ct</text>
+      <text x="${L}" y="10" font-size="11" fill="var(--mut)">ct/kWh – prix d'injection (spot + GO)</text>`;
+  $('chart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Prix d'injection par quart d'heure comparé au coût évité">${g}</svg>`;
+  const tip=$('tip'),wrap=document.querySelector('.wrap');
+  $('chart').querySelectorAll('rect[data-i]').forEach(r=>{
+    r.addEventListener('mousemove',e=>{
+      const s=slots.find(z=>z.idx==r.dataset.i);const b=wrap.getBoundingClientRect();
+      tip.style.display='block';tip.style.left=(e.clientX-b.left+10)+'px';tip.style.top=(e.clientY-b.top-34)+'px';
+      tip.innerHTML=`${hh(s.h+s.m/60)}${s.span>1?'–'+hh(s.h+1):''} · injection ${f2(s.inj)} ct (spot ${f2(s.spot)} + GO ${f2(s.go)}) · PV ${f1(s.prod)} kW`;
+    });
+    r.addEventListener('mouseleave',()=>tip.style.display='none');
+  });
+}
+
+/* ---------- événements ---------- */
+$('bToday').onclick=()=>{view='today';render()};
+$('bTomorrow').onclick=()=>{view='tomorrow';render()};
+$('bReload').onclick=fetchData;
+const PANELS={panPv:'bPv',panCar:'bCar',panWl:'bWl',panLv:'bLv'};
+const ACT={bCar:['panCar','evOn','🚗 Ma voiture'],bWl:['panWl','WlOn','🧺 Lave-linge'],bLv:['panLv','LvOn','🍽️ Lave-vaisselle']};
+function openOnly(id){for(const k in PANELS)$(k).hidden=(k!==id)}
+function updBtns(){
+  $('bPv').classList.toggle('on',!$('panPv').hidden);
+  for(const b in ACT){const [pan,k,t]=ACT[b],on=$(P[k]).value==='1';$(b).classList.toggle('on',on);$(b).textContent=t+(on?' ✓':'')}
+}
+function clickConsumer(b){
+  const [pan,k]=ACT[b],sel=$(P[k]);
+  if(sel.value!=='1'){sel.value='1';openOnly(pan)}       // 1er appui : sélectionne et ouvre les réglages
+  else if($(pan).hidden){openOnly(pan)}                  // actif mais réglages fermés : les ouvre
+  else{sel.value='0';$(pan).hidden=true}                 // nouvel appui : désélectionne
+  saveParams();render();
+}
+$('bPv').onclick=()=>{const h=$('panPv').hidden;openOnly(h?'panPv':'');updBtns()};
+Object.keys(ACT).forEach(b=>$(b).onclick=()=>clickConsumer(b));
+
+function setRes(r){res=r;$('bQ').classList.toggle('on',r==='15');$('bH').classList.toggle('on',r==='60');render()}
+$('bQ').onclick=()=>setRes('15');$('bH').onclick=()=>setRes('60');
+Object.values(P).forEach(id=>$(id).addEventListener('input',()=>{if(id==='pGrd')applyGrd();saveParams();render()}));
+loadParams();
+initFx();initGrd();applyGrd();loadTarifs();
+['pEvOn','pWlOn','pLvOn'].forEach(i=>$(i).value='0');
+$('bH').classList.add('on');
+
+/* ---------- mode admin : analyses sur jours historiques ---------- */
+const HIST0={"2026-11-07":[267.08,265.75,260.72,254.45,262.51,253.83,255.98,252.08,254.05,247.12,249.92,244.26,244.86,243.92,242.67,244.92,243.66,248.95,241.74,242.01,242.19,245.07,253.24,257.56,244.95,255.01,279.77,278.53,271.71,275.27,283.43,274.87,278.41,275.74,269.94,259.87,285.2,275.94,255.66,223.21,268.31,249.31,244.46,217.93,243.89,232.37,237.26,232.93,253.55,236.9,223.46,222.09,233.08,219.7,240.64,236.98,231.01,241.69,255.17,261.87,260.5,285.19,285.2,293.15,295.59,297.7,306.2,320.51,303.0,314.99,328.56,333.45,327.3,324.84,324.43,318.03,327.57,322.1,315.33,302.8,309.61,299.3,297.7,293.4,290.1,285.2,283.56,265.59,285.19,272.12,265.52,245.97,257.28,255.42,245.08,242.7],"2026-11-08":[275.59,252.22,244.92,187.27,264.6,240.75,238.63,188.86,241.98,234.35,221.35,202.32,233.16,233.0,230.28,215.56,230.46,226.06,217.08,226.97,212.09,212.1,222.01,230.98,217.34,218.34,231.17,231.64,225.94,217.34,236.29,220.4,253.64,240.16,221.84,202.34,255.0,232.33,214.85,195.73,254.66,227.74,211.94,163.62,225.81,202.79,213.02,203.42,223.94,219.34,218.41,184.47,216.92,183.13,223.95,228.0,206.31,222.3,240.11,255.28,228.16,259.36,283.7,284.51,283.7,288.0,296.23,319.52,293.35,313.33,331.81,338.73,331.64,329.52,331.28,323.75,336.38,328.56,323.42,311.64,328.69,305.73,293.28,289.5,283.87,283.69,280.87,275.59,275.59,275.59,266.83,228.39,275.59,258.03,244.96,196.5],"2026-11-09":[256.18,255.06,238.73,165.11,255.06,237.6,227.96,178.1,233.28,223.35,229.48,190.04,230.49,217.68,215.63,212.2,216.06,215.78,224.39,234.14,203.19,229.44,258.18,281.19,288.0,295.22,319.28,329.53,310.42,322.04,332.92,334.82,352.16,343.7,346.82,337.96,356.14,343.7,348.93,331.23,327.43,308.01,304.5,306.7,308.0,305.86,305.87,300.28,322.14,294.57,289.5,289.8,292.33,304.25,304.48,302.95,322.54,322.4,325.28,329.87,401.28,376.72,532.56,489.44,387.5,455.61,594.64,606.57,357.95,364.16,543.0,578.89,567.61,438.01,452.48,357.01,445.82,356.1,356.1,339.21,359.49,350.27,340.8,325.43,344.02,325.41,311.53,289.5,299.26,290.04,288.0,284.09,282.8,281.2,277.62,245.98],"2026-11-10":[258.3,252.43,239.97,226.41,246.87,245.34,229.35,226.44,239.29,237.85,235.77,227.38,234.58,235.66,234.51,231.23,232.83,233.82,234.63,240.22,222.52,240.14,256.16,278.0,290.9,299.51,330.32,342.92,330.42,341.93,363.44,368.62,395.72,375.5,372.68,356.1,415.24,398.81,392.61,381.42,365.6,354.7,347.01,340.69,327.04,327.44,337.11,328.42,356.1,322.3,313.24,308.36,328.41,329.75,331.54,330.3,335.86,338.18,344.34,347.17,356.1,357.11,385.17,396.88,358.58,375.5,508.31,533.69,379.51,417.45,492.03,493.49,466.42,423.13,417.31,385.14,411.58,390.27,357.42,353.54,342.1,330.0,325.34,308.42,306.24,291.49,288.87,285.2,280.49,278.0,277.99,239.31,274.81,245.3,229.41,183.22],"2026-11-11":[228.07,225.77,225.37,221.04,217.7,213.66,214.95,213.69,213.04,211.09,214.5,213.88,206.87,206.6,206.27,206.29,204.78,205.49,207.46,210.27,200.72,205.87,210.98,220.76,237.78,244.75,252.71,257.56,282.29,298.75,305.14,307.0,332.92,330.66,330.0,327.27,341.56,338.88,336.83,335.08,341.33,340.04,340.68,337.95,329.31,331.43,335.32,335.02,328.08,321.71,320.52,317.69,322.6,325.15,327.02,325.24,325.19,324.88,325.02,325.31,329.82,328.85,334.61,335.01,328.59,329.02,332.63,335.04,318.94,320.24,326.27,331.69,336.0,337.87,335.05,328.1,336.1,330.28,328.12,324.74,319.92,315.28,311.95,292.86,278.1,276.2,273.58,268.16,257.67,253.76,241.54,226.54,232.37,226.45,224.61,204.57],"2026-11-12":[233.2,222.74,215.4,209.58,229.45,215.48,207.65,205.23,221.61,208.8,218.19,210.54,219.96,208.8,219.56,217.54,205.66,207.47,210.95,241.48,207.51,212.13,225.39,269.4,251.59,251.38,269.4,280.29,276.87,282.0,289.99,294.6,290.0,290.0,312.79,292.35,310.41,290.0,315.17,297.93,310.09,292.58,314.5,295.08,299.72,297.07,316.07,303.14,312.83,290.3,289.99,287.4,299.88,299.15,308.36,302.72,297.38,295.09,306.81,300.69,289.99,288.35,290.0,290.0,287.39,287.39,287.39,287.4,289.99,296.06,301.25,299.06,292.45,289.99,289.99,290.64,291.67,289.99,287.4,280.3,281.8,281.79,281.09,275.31,280.29,269.41,264.6,223.47,263.01,261.4,222.48,177.1,245.03,219.0,211.0,196.44],"2026-11-13":[217.17,208.02,194.18,189.35,206.12,193.44,189.6,186.96,191.64,187.34,181.26,182.07,182.35,181.56,180.71,179.44,180.17,181.08,182.29,184.62,182.09,187.92,197.21,212.8,185.11,205.29,231.88,260.75,226.95,257.87,266.8,266.8,259.9,254.21,242.42,229.21,258.8,253.83,243.45,236.87,250.54,242.39,236.16,230.91,233.24,233.71,237.69,228.8,228.3,220.83,218.28,220.6,214.73,218.58,223.71,228.5,219.21,228.28,237.0,249.01,239.23,246.0,255.26,265.59,251.17,251.94,257.79,259.54,246.71,259.9,264.6,260.6,264.9,260.67,261.97,259.31,268.35,267.82,260.18,249.25,259.89,246.83,239.8,217.46,245.55,235.03,222.52,196.9,224.03,217.31,210.25,203.97,222.12,208.24,198.46,190.39],"2026-11-14":[240.61,237.11,223.49,210.79,235.41,227.83,217.76,199.38,222.71,218.54,215.26,211.48,218.5,216.38,214.66,213.28,216.05,215.6,215.71,216.0,210.2,216.41,221.11,223.9,195.85,218.98,229.73,243.44,246.18,250.0,250.0,233.79,264.71,250.19,234.41,218.69,261.41,241.5,215.98,182.41,229.26,216.11,202.8,196.23,214.58,205.05,203.08,197.3,204.92,201.96,198.14,197.16,199.18,200.98,203.94,211.9,191.0,206.05,223.27,239.68,208.0,227.19,249.02,277.07,229.58,253.0,271.8,283.04,265.56,271.99,272.0,280.12,280.08,282.12,278.86,272.93,281.86,282.63,272.0,265.35,282.93,272.01,269.6,250.59,270.71,261.55,258.12,248.75,254.65,249.42,241.45,232.5,242.73,234.75,222.77,213.42],"2026-11-15":[242.89,232.6,226.57,221.94,227.61,221.97,218.64,209.02,221.58,219.26,217.73,217.43,216.14,219.63,218.58,219.15,217.01,216.05,219.15,219.31,218.11,215.19,216.02,221.57,210.08,215.12,225.42,226.61,217.12,216.51,224.32,218.13,238.12,224.57,213.77,200.51,240.27,225.95,210.5,199.42,235.76,206.67,205.85,203.53,210.12,212.08,210.09,215.85,223.59,212.54,217.08,210.89,215.01,206.06,209.81,215.02,189.88,200.2,214.39,227.53,186.83,212.65,230.61,247.03,208.31,226.47,240.7,256.28,232.45,249.0,257.41,259.54,253.97,254.33,258.09,262.4,262.39,262.39,262.4,255.95,266.79,262.4,256.37,231.42,260.42,251.04,229.23,196.26,242.99,240.4,234.29,226.0,228.49,220.28,211.74,201.9],"2026-11-16":[218.96,211.03,205.0,197.02,212.1,206.32,202.74,198.83,201.46,201.9,199.86,196.78,201.79,200.68,199.08,200.1,199.78,199.51,202.95,208.72,191.3,201.03,214.64,232.66,199.8,227.76,247.91,260.53,267.73,278.08,284.29,285.92,285.29,280.7,280.7,278.79,284.39,275.79,273.86,272.29,277.65,268.19,258.01,251.82,261.11,258.01,258.0,246.88,248.88,235.44,225.54,225.85,230.12,233.13,240.48,247.72,239.99,253.31,263.11,270.7,258.01,266.11,272.29,272.3,278.8,280.69,293.8,296.99,283.4,287.65,294.47,290.48,290.02,289.66,284.0,280.32,297.0,284.39,280.7,278.82,278.79,272.3,270.7,266.1,266.1,258.01,253.22,234.87,255.19,240.0,228.5,216.31,227.78,217.67,207.17,191.26],"2026-11-17":[220.7,209.62,204.25,197.61,213.86,208.56,203.66,198.29,211.58,207.09,203.63,200.54,210.62,204.2,206.11,201.02,205.39,202.6,207.31,216.71,200.56,209.86,218.04,241.93,210.81,232.57,246.01,258.62,247.23,257.07,267.21,268.49,269.59,271.3,277.94,264.83,272.27,267.67,271.51,268.54,275.52,270.14,264.39,261.75,262.55,267.37,271.25,264.16,279.2,259.18,252.68,248.83,270.4,263.18,260.65,262.16,270.39,268.33,272.77,273.41,255.94,262.95,270.91,279.2,265.8,273.11,257.1,263.99,264.05,263.95,266.0,266.0,270.4,270.39,270.4,268.81,270.4,268.62,264.33,250.85,267.62,251.95,243.46,227.67,246.25,231.64,218.62,191.89,231.43,215.92,205.48,191.18,216.23,204.35,197.51,186.41],"2026-11-18":[205.6,200.08,196.37,192.19,199.65,196.03,193.56,191.0,194.1,194.1,193.3,193.26,197.38,194.39,192.3,192.27,194.95,195.0,197.0,201.87,190.39,196.72,209.74,225.0,199.99,227.66,242.28,251.0,242.11,252.39,256.2,254.13,252.39,252.39,247.99,238.9,252.39,249.27,238.91,228.7,240.75,234.62,224.61,218.0,223.04,222.88,220.22,213.7,231.0,207.58,210.78,211.59,205.18,221.83,238.9,230.7,214.55,230.67,239.95,246.72,234.58,242.07,251.47,256.2,239.47,246.54,252.37,252.4,240.52,246.49,246.5,246.49,247.84,246.5,246.49,243.16,246.49,243.33,238.89,228.11,241.26,235.45,226.01,213.27,227.13,217.12,207.7,190.49,218.0,211.37,200.14,186.49,225.52,200.47,191.42,182.71],"2026-11-19":[190.88,184.68,174.22,170.22,185.84,180.26,174.08,172.44,183.19,178.94,178.53,177.99,184.51,179.8,183.66,184.0,184.68,186.48,188.1,192.75,187.0,191.0,198.09,212.31,198.25,218.41,243.48,251.86,257.02,261.99,268.72,271.09,273.0,273.0,271.93,265.87,279.08,272.61,268.39,263.77,262.92,258.9,257.78,256.4,257.29,254.4,255.03,254.01,256.39,246.51,246.5,237.53,245.2,242.57,246.41,246.5,242.34,246.49,246.64,253.39,245.49,249.79,256.78,260.4,253.56,256.85,262.41,268.39,264.87,263.21,262.0,261.28,261.53,258.01,256.68,256.4,254.4,252.09,246.79,240.57,241.81,234.11,226.35,218.53,225.81,217.09,207.55,198.71,214.38,205.98,196.48,188.15,203.46,195.43,187.41,179.96],"2026-11-20":[199.08,191.15,185.39,180.44,191.47,186.05,183.22,182.9,187.45,184.69,182.72,181.14,183.71,183.36,183.03,184.49,182.51,183.82,186.4,192.24,183.05,190.57,201.15,219.06,195.03,215.5,235.41,245.64,243.39,248.12,252.61,254.54,260.09,259.33,254.11,246.7,251.42,247.75,243.23,237.6,245.94,239.55,234.24,228.27,231.55,229.66,226.08,221.9,227.46,218.69,216.09,213.76,218.53,220.0,222.05,225.92,227.61,234.37,238.46,244.16,242.4,244.48,250.89,253.2,246.71,248.1,250.92,254.63,250.89,252.39,255.7,255.01,256.2,253.35,255.19,255.4,250.89,249.59,248.09,243.42,242.4,237.11,227.31,217.26,228.47,219.35,209.22,197.23,218.85,210.44,200.16,190.57,206.92,196.83,190.47,181.77],"2026-11-21":[201.34,196.28,191.93,181.97,194.04,188.07,183.47,175.18,190.5,184.81,181.33,173.6,190.92,188.34,185.56,175.17,183.14,182.18,175.3,177.38,177.3,179.41,184.3,190.07,177.61,185.09,196.43,202.53,188.3,192.46,207.12,215.0,203.81,215.35,204.73,190.28,216.35,201.11,186.5,170.89,201.36,188.5,181.42,168.71,181.0,170.99,169.49,165.67,163.39,159.86,159.54,159.42,156.99,160.53,166.14,174.24,160.51,173.82,189.11,200.8,177.17,185.09,211.95,225.03,206.53,216.88,224.82,231.77,227.45,233.36,237.15,238.05,237.54,235.9,235.47,235.09,239.92,233.06,229.34,221.68,232.82,226.23,218.16,209.64,224.83,217.52,209.55,202.96,220.64,211.23,201.92,190.21,209.57,194.03,187.09,183.43],"2026-11-22":[203.64,198.86,193.14,189.8,199.25,194.78,193.23,191.43,191.68,190.42,188.79,189.11,192.03,190.52,189.26,188.19,187.43,188.82,189.05,189.02,193.89,193.98,195.08,197.05,195.89,197.06,204.61,206.45,191.01,195.03,201.57,204.4,200.95,203.89,201.89,197.6,214.52,211.16,208.88,203.17,205.24,204.23,203.19,206.15,205.57,207.33,209.39,206.55,209.43,208.62,207.94,202.53,206.46,208.67,208.92,209.18,213.19,216.16,220.57,226.4,228.21,233.45,240.78,250.85,237.14,245.21,253.75,258.1,250.71,250.76,251.28,250.99,244.81,242.01,241.42,238.13,245.35,239.82,236.57,230.26,232.38,227.19,221.5,211.72,218.79,212.59,209.42,200.0,210.85,206.0,202.0,194.72,203.5,198.71,192.08,186.0],"2026-11-23":[190.97,186.69,182.0,177.14,185.53,181.65,179.67,178.49,181.83,179.81,178.63,177.74,176.94,176.17,175.87,177.13,176.36,177.15,179.29,182.94,180.39,186.98,196.49,213.18,195.34,213.27,227.91,239.48,257.64,265.67,269.99,272.37,293.13,289.21,281.0,270.8,288.89,278.19,272.11,268.71,264.9,258.0,254.41,254.31,242.82,239.33,243.5,239.12,239.15,233.62,232.04,229.74,226.26,232.73,241.73,241.96,235.35,245.12,257.97,265.55,262.4,268.03,278.17,291.4,294.03,298.43,303.78,309.92,301.61,308.06,310.33,306.28,316.42,308.31,306.26,302.76,311.35,304.99,301.52,294.18,299.86,290.33,282.96,276.91,273.0,268.7,263.47,257.13,262.55,262.4,254.31,247.25,235.83,228.55,221.28,214.73],"2026-11-24":[227.36,222.16,218.93,214.42,219.2,215.46,213.39,212.1,213.92,212.13,211.98,211.3,210.69,209.71,209.82,210.17,208.89,209.35,211.0,211.16,211.1,213.0,221.69,236.84,253.9,263.15,273.6,285.15,278.19,290.59,297.72,298.0,306.35,301.72,289.0,282.49,291.09,284.0,273.1,260.5,270.95,255.0,244.24,229.81,236.71,230.6,227.17,225.0,246.39,222.79,223.0,225.73,225.0,229.0,238.41,246.31,254.4,256.86,272.35,289.0,273.1,284.0,297.54,304.38,285.02,292.39,300.13,305.84,285.02,292.39,295.5,292.79,302.28,299.43,296.15,297.78,296.76,291.03,288.78,284.0,281.38,273.6,273.56,263.0,269.49,260.5,253.89,239.18,253.89,246.4,237.0,225.0,235.97,223.16,216.68,207.31],"2026-11-25":[229.38,220.22,214.9,205.78,223.05,212.98,209.28,206.69,213.96,209.7,207.49,204.77,210.02,208.48,206.72,206.76,207.59,206.5,208.91,217.0,202.21,209.42,222.41,247.56,220.59,254.29,258.89,269.67,259.13,273.69,283.85,284.3,285.8,284.0,284.0,282.4,284.0,282.39,280.04,269.48,280.04,273.7,273.22,268.4,282.39,280.97,277.96,273.69,280.4,273.69,272.24,272.79,273.69,273.69,276.08,281.62,268.4,273.7,282.39,284.0,273.9,280.05,284.0,286.12,275.8,276.8,278.98,281.0,283.75,284.0,284.0,282.61,284.11,281.07,279.76,278.54,284.0,282.39,273.01,264.87,273.69,263.7,257.95,254.3,254.9,254.29,252.07,227.78,253.49,246.5,237.34,222.67,241.65,226.91,218.11,211.33],"2026-11-26":[236.28,231.37,224.38,215.37,232.63,226.82,222.58,217.6,225.01,222.92,221.82,220.53,220.01,219.99,219.94,220.02,215.84,219.43,224.39,228.92,215.59,223.68,234.81,245.91,242.38,253.49,258.46,267.46,267.89,283.89,295.11,300.3,306.26,309.11,306.39,298.65,315.77,308.16,301.8,290.3,300.04,295.99,289.84,286.67,284.0,285.2,284.0,282.0,284.0,280.58,278.01,277.41,279.9,278.89,284.0,291.54,285.45,290.52,306.0,318.44,310.7,319.79,335.51,334.0,344.39,347.72,351.58,348.17,348.0,354.48,358.33,348.33,354.0,348.09,351.35,332.61,344.35,337.22,332.81,312.21,312.38,305.97,296.61,290.48,292.5,284.47,277.31,267.68,270.29,263.3,258.5,253.8,252.71,243.32,235.74,228.23],"2026-11-27":[249.57,241.39,238.32,234.72,241.9,237.86,233.45,231.7,239.23,235.72,233.78,231.29,232.02,231.22,231.13,229.63,229.0,230.6,234.22,243.54,236.48,245.61,253.34,264.57,268.03,288.25,304.06,322.46,373.79,390.13,402.17,420.71,459.2,461.05,466.86,449.93,404.55,390.71,381.74,358.4,363.23,349.76,339.3,329.56,331.15,324.03,321.02,315.05,318.69,309.71,309.67,306.89,309.7,306.6,313.29,312.31,311.61,319.02,324.62,333.14,317.82,328.49,342.33,350.4,346.67,340.63,348.8,344.33,355.25,359.79,354.37,349.0,355.29,347.52,340.94,328.25,341.06,331.66,325.0,317.24,313.22,301.31,292.84,281.03,286.63,278.27,271.45,260.33,264.6,257.77,249.4,237.83,241.88,230.49,223.28,215.97],"2026-11-28":[242.33,238.45,229.33,222.75,235.02,228.97,222.77,218.11,233.74,224.77,222.5,217.12,237.46,229.27,217.47,212.48,220.27,215.43,215.0,216.14,216.59,217.0,219.99,226.82,202.67,213.24,221.3,231.96,215.42,227.42,234.77,234.6,242.0,233.7,228.92,219.84,246.09,229.0,220.43,207.17,244.01,227.47,217.24,208.92,229.39,223.92,222.34,220.0,226.53,219.21,218.68,199.75,203.03,205.2,209.45,212.1,196.6,203.59,215.21,229.27,207.53,218.7,229.98,243.81,228.34,232.67,236.49,248.7,233.67,237.95,243.96,244.63,240.2,240.19,240.18,240.17,251.59,249.76,247.99,243.75,253.78,248.01,246.44,241.66,248.0,243.94,227.41,219.22,238.41,235.35,230.77,211.2,235.02,220.08,214.43,206.74],"2026-11-29":[236.54,227.89,218.91,210.75,227.55,216.26,210.68,206.31,232.48,216.44,206.42,205.13,229.97,220.04,206.42,203.57,220.05,213.61,211.69,210.44,192.72,205.5,204.25,206.62,204.42,207.33,212.04,216.23,219.47,220.61,220.1,215.83,229.81,222.64,214.59,204.97,230.32,224.64,215.01,201.97,239.49,224.82,209.96,193.0,229.68,210.58,220.06,200.48,198.96,201.53,199.71,199.96,214.59,200.36,205.24,209.85,198.56,207.45,219.63,232.44,206.06,214.71,226.59,236.25,221.95,227.36,235.19,239.5,239.49,241.17,246.69,246.7,248.8,248.79,248.79,248.8,251.3,251.3,248.8,246.69,249.94,246.7,242.76,237.99,242.03,239.49,233.26,227.24,239.49,234.78,227.31,219.85,239.5,235.58,217.56,204.04],"2026-11-30":[218.52,215.17,197.95,187.25,207.54,200.22,200.0,198.0,202.61,200.01,198.18,190.62,201.78,200.02,194.44,193.17,203.11,202.43,204.8,209.41,195.3,200.19,216.19,230.38,222.77,242.17,251.87,260.39,276.47,292.47,302.0,309.06,306.9,308.94,306.44,298.12,299.57,296.0,295.2,289.23,291.49,285.35,283.98,279.78,274.74,274.24,276.29,274.19,282.0,265.59,265.1,261.28,267.89,271.03,276.06,279.72,275.99,282.23,289.52,292.25,286.71,294.58,295.79,302.93,295.0,295.2,295.2,296.0,295.2,303.68,295.8,296.87,307.58,302.62,302.39,299.82,299.67,295.8,295.2,288.94,289.2,278.18,272.0,258.57,252.93,248.8,246.69,239.19,240.1,239.19,229.45,211.66,234.62,225.36,219.02,209.0],"2026-12-01":[228.06,223.53,215.73,207.18,223.77,218.82,214.44,202.67,220.17,216.8,214.68,211.98,221.21,219.72,217.56,216.92,214.62,213.85,215.49,220.04,209.74,214.1,225.92,238.25,228.03,245.48,260.99,269.5,265.2,283.57,285.63,285.64,290.34,287.8,281.21,267.86,273.82,265.2,265.19,260.54,247.4,242.9,242.87,235.09,242.5,235.49,241.62,232.66,236.01,227.25,224.33,222.56,227.97,232.55,237.7,237.79,247.39,255.93,264.86,271.82,263.89,272.6,281.69,284.41,270.58,275.6,287.67,293.5,274.06,277.46,281.7,278.79,275.59,269.9,273.0,269.89,278.09,269.9,267.69,263.89,272.52,266.19,259.0,248.8,251.99,248.79,242.89,231.45,242.5,235.41,227.94,215.41,237.74,231.91,223.72,213.13],"2026-12-02":[232.73,227.29,221.68,217.25,227.5,220.02,217.45,216.86,225.43,223.36,222.75,221.44,224.55,224.08,224.48,226.9,224.53,224.9,228.65,231.28,221.4,227.91,240.68,250.22,226.41,245.3,255.29,257.9,253.1,271.9,283.23,287.77,291.51,290.2,290.2,276.49,288.94,275.3,269.84,257.9,253.24,245.31,236.22,225.22,243.04,237.38,233.6,225.57,251.03,227.56,222.33,223.09,228.92,229.13,238.49,239.46,232.3,242.82,253.1,255.3,261.7,268.61,275.29,280.0,275.3,276.32,290.2,290.2,293.55,292.41,304.75,302.12,305.07,301.67,300.45,300.81,312.11,303.21,300.28,292.4,298.22,290.2,288.26,275.3,270.13,264.78,262.69,256.67,257.89,255.29,253.1,245.3,253.09,245.31,238.78,224.83],"2026-12-03":[261.29,256.69,254.23,247.8,251.0,247.27,242.73,239.0,247.12,242.36,240.59,238.8,247.79,244.21,243.37,244.59,234.96,243.59,247.79,247.79,251.84,255.49,260.4,271.47,299.2,303.86,351.11,365.82,322.25,352.41,382.74,449.99,582.03,500.0,499.97,418.0,559.21,373.36,449.92,357.4,414.29,379.45,366.21,345.22,398.37,376.02,402.9,372.52,447.88,339.8,318.75,319.58,356.45,357.02,360.08,358.74,347.47,347.4,388.16,392.15,331.45,342.6,395.75,533.38,369.48,384.42,600.01,698.05,464.96,499.99,599.54,742.31,600.0,499.95,499.91,374.83,497.71,409.0,383.78,349.52,423.33,409.39,394.08,373.56,389.64,368.35,352.32,330.76,349.6,337.14,323.93,306.89,310.37,299.2,294.48,288.36]}; // {"AAAA-MM-JJ":[96 prix EUR/MWh, quart d'heure]} — source : fichier ch_dayahead_15min.csv
+const ADMIN_PW='TmV4ZXJneQ=='; // simple garde-fou d'interface, pas une vraie sécurité (code lisible dans la page)
+function adminBanner(){const b=$('adminBanner');
+  if(adminDates){b.hidden=false;b.innerHTML=`🔧 <b>Mode admin</b> : prix historiques du ${adminDates[0].split('-').reverse().join('.')} (« Aujourd'hui ») et du ${adminDates[1].split('-').reverse().join('.')} (« Demain »). « Actualiser » ou « Retour au direct » ramène aux prix du jour.`;$('status').textContent='Mode admin : prix historiques'}
+  else{b.hidden=true}}
+const hourly2q=d=>(d.u.length<=25)?{u:d.u.flatMap(t=>[0,1,2,3].map(k=>t+900*k)),p:d.p.flatMap(x=>[x,x,x,x])}:d; // jours à pas horaire : 4 quarts identiques
+const HIST=(EMBED&&EMBED.hist)?EMBED.hist:Object.fromEntries(Object.entries(HIST0).map(([d,a])=>{const t0=Date.parse(d+'T00:00:00+01:00')/1000;return [d,{u:a.map((_,i)=>t0+i*900),p:a}]})); // {date:{u:[unix],p:[EUR/MWh]}} : CSV du script si fourni, sinon dépôt (data/historique), sinon données intégrées
+let HDAYS=Object.keys(HIST).sort(), HREMOTE=false, HSRC=(EMBED&&EMBED.hist)?'lus dans le fichier CSV du script':'intégrés dans la page';
+const HMONTHS=new Set();
+async function ensureDay(d){ // charge au besoin le fichier du mois (data/historique/AAAA-MM.json)
+  const m=d.slice(0,7);if(!HREMOTE||HMONTHS.has(m))return;
+  const r=await fetch(`data/historique/${m}.json?`+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);
+  const j=await r.json();for(const k in j)HIST[k]=hourly2q(j[k]);HMONTHS.add(m);
+}
+function adminRaw(d0,d1){
+  const u=[],pr=[];
+  [d0,d1].forEach(d=>{const a=HIST[d];if(!a)return;a.u.forEach((t,i)=>{u.push(t);pr.push(a.p[i])})});
+  return {unix_seconds:u,price:pr};
+}
+(function(){
+  const fmt=d=>d.split('-').reverse().join('.');
+  function fill(reset){
+    const o=HDAYS.map(d=>`<option value="${d}">${fmt(d)}</option>`).join(''),cur=['aD0','aD1'].map(id=>$(id).value);
+    ['aD0','aD1'].forEach((id,k)=>{$(id).innerHTML=o;const v=(!reset&&HDAYS.includes(cur[k]))?cur[k]:HDAYS[Math.max(0,HDAYS.length-2+k)];$(id).value=v});
+    $('histInfo').textContent=`Prix day-ahead historiques ${HSRC} : ${HDAYS.length} jours, du ${fmt(HDAYS[0])} au ${fmt(HDAYS[HDAYS.length-1])}. Avant novembre 2026, les prix sont horaires (même prix sur les 4 quarts d'heure).`;
+  }
+  async function loadIndex(){
+    if(EMBED&&EMBED.hist)return;
+    try{const r=await fetch('data/historique/index.json?'+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);
+      const j=await r.json();if(!j.jours||!j.jours.length)throw new Error('index vide');
+      HDAYS=j.jours.slice().sort();HREMOTE=true;HSRC='lus dans le dépôt (data/historique)';fill(false)}catch(e){}
+  }
+  fill(true);
+  $('aD0').onchange=()=>{const i=HDAYS.indexOf($('aD0').value);$('aD1').value=HDAYS[Math.min(HDAYS.length-1,i+1)]};
+  let idxDone=false;
+  $('bAdmin').onclick=()=>{if(!$('adminPanel').hidden){$('adminPanel').hidden=true;return}$('adminLogin').hidden=!$('adminLogin').hidden;$('adminPw').focus()};
+  const login=()=>{if(btoa($('adminPw').value)===ADMIN_PW){$('adminLogin').hidden=true;$('adminPanel').hidden=false;$('adminPw').value='';$('adminErr').textContent='';if(!idxDone){idxDone=true;loadIndex()}}else{$('adminErr').textContent='Mot de passe incorrect'}};
+  $('bAdminOk').onclick=login;$('adminPw').addEventListener('keydown',e=>{if(e.key==='Enter')login()});
+  $('bAdminApply').onclick=async()=>{
+    const d0=$('aD0').value,d1=$('aD1').value;
+    try{await ensureDay(d0);await ensureDay(d1)}catch(e){}
+    if(!HIST[d0]||!HIST[d1]){setStatus('Prix historiques indisponibles pour '+(!HIST[d0]?fmt(d0):fmt(d1)),true);return}
+    adminDates=[d0,d1];raw=adminRaw(d0,d1);demo=true;adminBanner();render()};
+  $('bAdminLive').onclick=()=>{fetchData()};
+})();
+fetchData();fetchMeteo();setInterval(fetchMeteo,3600000); // prévision météo rafraîchie toutes les heures
+// à partir de 12h45, on retente toutes les 5 min tant que demain n'est pas publié
+setInterval(()=>{
+  const o=parts(Date.now()/1000);
+  if(demo||adminDates)return;
+  if(buildSlots(dateOf(0)).length<90)fetchData(); // la page est restée ouverte jusqu'au lendemain
+  else if(o.h*60+o.m>=12*60+45){const t=buildSlots(dateOf(1));if(t.length<90)fetchData()}
+},300000);
+</script>
+</body>
+</html>
