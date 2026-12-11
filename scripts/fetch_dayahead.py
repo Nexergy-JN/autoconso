@@ -24,6 +24,7 @@ API_PRICE = "https://api.energy-charts.info/price"
 API_FX = "https://api.frankfurter.app/latest?from=EUR&to=CHF"
 FX_FALLBACK = 0.94  # utilisé seulement si le taux du jour est indisponible
 OUT = Path(__file__).resolve().parent.parent / "data" / "dayahead.json"
+HIST_DIR = OUT.parent / "historique"  # un fichier par mois + index.json (mode admin de la page)
 
 
 def get_fx():
@@ -72,6 +73,34 @@ def serialize(pts, fx):
     ]
 
 
+def update_historique(pts, step_min):
+    """Ajoute les jours complets (aujourd'hui, et demain s'il est publié) à data/historique/AAAA-MM.json
+    et met à jour index.json. Résolution d'origine conservée (la page étend les jours horaires)."""
+    expected = 24 * 60 // step_min
+    jours = {}
+    for t, p in pts:
+        j = jours.setdefault(t.date().isoformat(), {"u": [], "p": []})
+        j["u"].append(int(t.timestamp()))
+        j["p"].append(round(p, 2))
+    HIST_DIR.mkdir(parents=True, exist_ok=True)
+    idx_path = HIST_DIR / "index.json"
+    idx = json.loads(idx_path.read_text(encoding="utf-8")) if idx_path.exists() else {"jours": [], "mois": []}
+    for jour, v in jours.items():
+        if len(v["u"]) < expected - 4:  # jour incomplet (tolérance changement d'heure) : ignoré
+            continue
+        mois = jour[:7]
+        f = HIST_DIR / f"{mois}.json"
+        d = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+        d[jour] = v
+        f.write_text(json.dumps(dict(sorted(d.items())), separators=(",", ":")), encoding="utf-8")
+        if jour not in idx["jours"]:
+            idx["jours"].append(jour)
+        if mois not in idx["mois"]:
+            idx["mois"].append(mois)
+    idx["jours"].sort(); idx["mois"].sort()
+    idx_path.write_text(json.dumps(idx, separators=(",", ":")), encoding="utf-8")
+
+
 def main():
     today = datetime.now(TZ).date()
     tomorrow = today + timedelta(days=1)
@@ -111,6 +140,7 @@ def main():
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    update_historique(pts, step_min)
     print(f"OK : {len(pts)} points, demain complet = {tomorrow_ok}, EUR/CHF = {fx}")
     return 0
 
