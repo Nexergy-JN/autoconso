@@ -1,1 +1,33 @@
+yaml
+name: Mise à jour des tarifs GRD
 
+on:
+  push:
+    paths:
+      - "Tarifs_GRD.xlsx"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  tarifs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install openpyxl
+      - name: Convertir l'Excel en data/tarifs.json
+        run: python scripts/tarifs_vers_json.py Tarifs_GRD.xlsx data/tarifs.json
+      - name: Enregistrer
+        run: |
+          git config user.name "nexergy-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/tarifs.json
+          git diff --cached --quiet || git commit -m "Tarifs GRD mis à jour"
+          for i in 1 2 3 4 5; do
+            git pull --rebase && git push && break
+            sleep 5
+          done
