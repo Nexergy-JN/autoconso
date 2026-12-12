@@ -6,7 +6,12 @@ on:
     # Le 2e passage rattrape un éventuel retard de publication.
     - cron: "20 11 * * *"
     - cron: "20 13 * * *"
-  workflow_dispatch: {}   # bouton « Run workflow » pour lancer à la main
+  workflow_dispatch:      # bouton « Run workflow » pour lancer à la main
+    inputs:
+      test_mail:
+        description: "Mail de test : envoyer seulement le résumé à Nexergy (aucun client)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -26,6 +31,16 @@ jobs:
 
       - name: Récupérer les prix day-ahead CH
         run: python scripts/fetch_dayahead.py
+
+      - name: Alertes mail du lendemain
+        # Ne bloque jamais la mise à jour des prix, même si l'envoi échoue.
+        continue-on-error: true
+        env:
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          ALERTES_CLIENTS: ${{ secrets.ALERTES_CLIENTS }}
+          ALERTES_ADMIN: ${{ secrets.ALERTES_ADMIN }}
+          ALERTES_TEST: ${{ inputs.test_mail && '1' || '0' }}
+        run: python scripts/alertes_mail.py
 
       - name: Enregistrer le fichier mis à jour
         run: |
