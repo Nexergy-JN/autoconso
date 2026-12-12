@@ -10,7 +10,7 @@ envoie un mail depuis info@nexergy.ch (SMTP Infomaniak) quand demain a quelque c
 - **injection (spot + garantie d'origine) plus chère que le prix d'achat TTC** du GRD au moins 2 h entre 8h et 18h
   → conseiller de décaler la consommation.
 
-Chaque client reçoit un mail personnalisé selon son GRD (seulement si son GRD rachète au prix du marché),
+Chaque client reçoit un mail personnalisé selon son GRD (en 2026 : tous les clients, simulation « prix du marché » ; dès 2027 : seulement si son GRD rachète au prix du marché),
 et Nexergy reçoit un résumé pour tous les GRD.
 
 Les données personnelles ne sont **jamais** dans le dépôt : elles sont dans des secrets GitHub

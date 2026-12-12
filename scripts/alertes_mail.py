@@ -14,6 +14,7 @@ Données lues :
       SMTP_USER / SMTP_HOST / SMTP_PORT   (défaut info@nexergy.ch / mail.infomaniak.com / 465)
       ALERTES_TEST=1    envoie seulement le résumé à l'admin, même sans événement
       ALERTES_TOUS_GRD=1  alerte aussi les clients dont le GRD ne rachète pas au prix du marché
+  Avant 2027, tous les clients sont alertés (simulation « reprise au prix du marché », comme la page).
 
 Confidentialité : le dépôt est public, les journaux d'Actions aussi.
 Ce script n'écrit JAMAIS de nom ni d'adresse dans le journal, seulement des nombres.
@@ -43,6 +44,7 @@ URL_PAGE = "https://nexergy.ch/autoconsommation"
 # ---- Seuils (à valider) -------------------------------------------------------
 HEURE_DEBUT, HEURE_FIN = 8, 18   # plage où le PV produit (heures locales, fin exclue)
 SEUIL_NEGATIF = 0.0              # ct/kWh : spot en dessous = prix négatif
+PREMIERE_ANNEE_MARCHE = 2027    # avant : simulation « reprise au prix du marché » pour tous (comme la page)
 MIN_HEURES = 2                   # nombre d'heures minimum (8h–18h) pour déclencher une alerte
 # --------------------------------------------------------------------------------
 
@@ -232,7 +234,8 @@ def main():
     par_grd = {}
     for g in grds.values():
         ev, achat, go = analyser(prix_h, g, demain.month)
-        par_grd[g["nom"]] = (ev, achat, go, g["pv"] == "marche")
+        marche = g["pv"] == "marche" or demain.year < PREMIERE_ANNEE_MARCHE
+        par_grd[g["nom"]] = (ev, achat, go, marche)
 
     clients, nb_erreurs = lire_clients(os.environ.get("ALERTES_CLIENTS"))
     jour_txt = f"{JOURS[demain.weekday()]} {demain.day} {MOIS[demain.month - 1]}"
