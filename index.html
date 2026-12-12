@@ -171,6 +171,8 @@ const TZ='Europe/Zurich';
 const $=id=>document.getElementById(id);
 const P={grd:'pGrd',buy:'pBuy',goW:'pGoW',goS:'pGoS',fx:'pFx',WlOn:'pWlOn',WlKwh:'pWlKwh',WlH:'pWlH',WlDay:'pWlDay',LvOn:'pLvOn',LvKwh:'pLvKwh',LvH:'pLvH',LvDay:'pLvDay',evOn:'pEvOn',evKwh:'pEvKwh',evKw:'pEvKw',evDay:'pEvDay',evTime:'pEvTime',kwc:'pKwc',orient:'pOrient',tilt:'pTilt',pr:'pPr',wx:'pWx'};
 const EMBED=null; /*DATA*/
+// Fichiers data/ toujours lus sur GitHub Pages (mis à jour chaque jour), même si la page est copiée ailleurs (ex. nexergy.ch)
+const DATA_BASE=location.hostname.endsWith('github.io')?'':'https://nexergy-jn.github.io/autoconso/';
 let appRes={}, raw=null, demo=false, view='today', res='60', slots=[], allSlots=[], evOn=true, evSel={pv:[],night:[],nightAll:[]};
 
 /* ---------- GRD ---------- */
@@ -206,7 +208,7 @@ function initGrd(){
 }
 async function loadTarifs(){ // version en ligne : data/tarifs.json (produit depuis Tarifs_GRD.xlsx)
   if(EMBED&&EMBED.tarifs)return;
-  try{const r=await fetch('data/tarifs.json?ts='+Date.now(),{cache:'no-store'});if(!r.ok)return;
+  try{const r=await fetch(DATA_BASE+'data/tarifs.json?ts='+Date.now(),{cache:'no-store'});if(!r.ok)return;
     const j=await r.json();if(j&&(j.annees||j.grds)){TARREMOTE=j;initGrd();applyGrd();render()}}catch(e){}
 }
 function applyGrd(){
@@ -254,11 +256,11 @@ async function fetchData(){
   if(adminDates){adminDates=null;raw=null;adminBanner()}
   if(EMBED){raw=EMBED;demo=false;setStatus('Prix day-ahead du '+(EMBED.generated||'script Python'));render();return}
   setStatus('Chargement des prix…');
-  const full=d=>buildSlots(d).length>=90; // jour complet (96 quarts d'heure, tolérance changement d'heure)
+  const full=d=>nQ(d)>=90; // jour complet (96 quarts d'heure, tolérance changement d'heure), quel que soit l'affichage 1 h / 15 min
   // 1) fichier du dépôt (data/dayahead.json, mis à jour chaque jour par GitHub) ; 2) à défaut, ou si « aujourd'hui » y manque, l'API Energy-Charts directement
   let src='',gen='';
   try{
-    const r=await fetch('data/dayahead.json?'+Date.now(),{cache:'no-store'});
+    const r=await fetch(DATA_BASE+'data/dayahead.json?'+Date.now(),{cache:'no-store'});
     if(!r.ok)throw new Error('HTTP '+r.status);
     const j=await r.json();
     let q=(j.quart_heure&&j.quart_heure.length)?j.quart_heure:[];
@@ -282,6 +284,7 @@ async function fetchData(){
     +(hasTomorrow?'':' · prix de demain attendus vers 12 h 45 : la page se met à jour toute seule'));
   render();
 }
+function nQ(d){return raw&&raw.unix_seconds?raw.unix_seconds.filter((t,i)=>raw.price[i]!=null&&parts(t).date===d).length:0} // nombre de quarts d'heure disponibles pour un jour
 function setStatus(t,err){const s=$('status');s.textContent=t;s.className='status'+(err?' err':'')}
 
 /* ---------- calcul ---------- */
@@ -721,7 +724,7 @@ let HDAYS=Object.keys(HIST).sort(), HREMOTE=false, HSRC=(EMBED&&EMBED.hist)?'lus
 const HMONTHS=new Set();
 async function ensureDay(d){ // charge au besoin le fichier du mois (data/historique/AAAA-MM.json)
   const m=d.slice(0,7);if(!HREMOTE||HMONTHS.has(m))return;
-  const r=await fetch(`data/historique/${m}.json?`+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);
+  const r=await fetch(`${DATA_BASE}data/historique/${m}.json?`+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);
   const j=await r.json();for(const k in j)HIST[k]=hourly2q(j[k]);HMONTHS.add(m);
 }
 function adminRaw(d0,d1){
@@ -738,7 +741,7 @@ function adminRaw(d0,d1){
   }
   async function loadIndex(){
     if(EMBED&&EMBED.hist)return;
-    try{const r=await fetch('data/historique/index.json?'+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);
+    try{const r=await fetch(DATA_BASE+'data/historique/index.json?'+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);
       const j=await r.json();if(!j.jours||!j.jours.length)throw new Error('index vide');
       HDAYS=j.jours.slice().sort();HREMOTE=true;HSRC='lus dans le dépôt (data/historique)';fill(false)}catch(e){}
   }
@@ -760,8 +763,8 @@ fetchData();fetchMeteo();setInterval(fetchMeteo,3600000); // prévision météo 
 setInterval(()=>{
   const o=parts(Date.now()/1000);
   if(demo||adminDates)return;
-  if(buildSlots(dateOf(0)).length<90)fetchData(); // la page est restée ouverte jusqu'au lendemain
-  else if(o.h*60+o.m>=12*60+45){const t=buildSlots(dateOf(1));if(t.length<90)fetchData()}
+  if(nQ(dateOf(0))<90)fetchData(); // la page est restée ouverte jusqu'au lendemain
+  else if(o.h*60+o.m>=12*60+45){if(nQ(dateOf(1))<90)fetchData()}
 },300000);
 </script>
 </body>
