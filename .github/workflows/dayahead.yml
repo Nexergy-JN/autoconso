@@ -27,7 +27,7 @@ jobs:
           python-version: "3.12"
 
       - name: Installer les dépendances
-        run: pip install requests
+        run: pip install requests matplotlib
 
       - name: Récupérer les prix day-ahead CH
         run: python scripts/fetch_dayahead.py

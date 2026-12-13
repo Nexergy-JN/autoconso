@@ -45,7 +45,7 @@ URL_PAGE = "https://nexergy.ch/autoconsommation"
 HEURE_DEBUT, HEURE_FIN = 8, 18   # plage où le PV produit (heures locales, fin exclue)
 SEUIL_NEGATIF = 0.0              # ct/kWh : spot en dessous = prix négatif
 PREMIERE_ANNEE_MARCHE = 2027    # avant : simulation « reprise au prix du marché » pour tous (comme la page)
-MIN_HEURES = 2                   # nombre d'heures minimum (8h–18h) pour déclencher une alerte
+MIN_HEURES = 1                   # nombre d'heures minimum (8h–18h) pour déclencher une alerte
 # --------------------------------------------------------------------------------
 
 
@@ -113,43 +113,103 @@ def analyser(prix_h, g, mois):
     achat = g["ht"] * TVA
     jour = {h: p for h, p in prix_h.items() if HEURE_DEBUT <= h < HEURE_FIN}
     ev = []
-    neg = [h for h, p in jour.items() if p < SEUIL_NEGATIF]
+    neg = sorted(h for h, p in jour.items() if p < SEUIL_NEGATIF)
     if len(neg) >= MIN_HEURES:
         ev.append({
-            "type": "negatif",
-            "titre": "Prix négatifs en journée",
-            "texte": (f"Le prix du marché sera négatif {plages(neg)} "
-                      f"(jusqu'à {ct(min(jour[h] for h in neg))} ct/kWh). Injecter ne rapporte "
-                      f"presque rien à ce moment-là : faites tourner vos appareils pendant ces heures "
-                      f"(recharge de la voiture, lave-linge, lave-vaisselle, chauffe-eau) pour "
-                      f"consommer votre propre production."),
+            "type": "negatif", "heures": neg,
+            "titre": "Prix négatifs",
+            "action": f"Autoconsommez au maximum {plages(neg)}",
+            "detail": "Injecter coûte au lieu de rapporter. Faites tourner vos appareils à ces heures, "
+                      "ou limitez la production si votre installation le permet.",
         })
-    haut = [h for h, p in jour.items() if p + go > achat]
+    haut = sorted(h for h, p in jour.items() if p + go > achat)
     if len(haut) >= MIN_HEURES:
         ev.append({
-            "type": "haut",
+            "type": "haut", "heures": haut,
             "titre": "Injection plus intéressante que l'autoconsommation",
-            "texte": (f"{plages(haut).capitalize()}, le courant injecté sera payé jusqu'à "
-                      f"{ct(max(jour[h] for h in haut) + go)} ct/kWh (marché + garantie d'origine), "
-                      f"plus que votre prix d'achat chez {g['nom']} ({ct(achat)} ct/kWh TTC). "
-                      f"Si vous le pouvez, décalez vos gros consommateurs (voiture, lave-linge…) "
-                      f"en dehors de ces heures et laissez la production partir sur le réseau."),
+            "action": f"Évitez d'autoconsommer {plages(haut)}",
+            "detail": f"Le courant injecté sera mieux payé que votre tarif d'achat "
+                      f"({ct(achat)} ct/kWh). Décalez vos appareils hors de ces heures.",
         })
+    ev.sort(key=lambda e: e["heures"][0])  # ordre chronologique
     return ev, achat, go
 
 
-def texte_client(nom, g, jour_txt, ev, achat, go):
-    lignes = [f"Bonjour {nom},", "",
-              f"Les prix de l'électricité de demain, {jour_txt}, sont publiés. "
-              f"Voici ce qui est particulier pour vous ({g['nom']}) :", ""]
+COUL = {"negatif": "#1f6fd1", "haut": "#e07b00"}
+
+
+def graphique(prix_h, achat, go, ev):
+    """PNG : prix de rachat (spot + GO) heure par heure, ligne du tarif d'achat, heures en alerte colorées."""
+    import io
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    couleur_h = {}
     for e in ev:
-        lignes += [f"• {e['titre']}", f"  {e['texte']}", ""]
-    lignes += [f"Le détail heure par heure : {URL_PAGE}", "",
-               "Meilleures salutations,", "Nexergy", "",
-               "—",
-               "Vous recevez ce message parce que vous êtes client de Nexergy. "
-               "Pour ne plus le recevoir, répondez simplement à ce mail."]
-    return "\n".join(lignes)
+        for h in e["heures"]:
+            couleur_h[h] = COUL[e["type"]]
+    hs = sorted(prix_h)
+    vals = [prix_h[h] + go for h in hs]
+    fig, ax = plt.subplots(figsize=(6, 3.3), dpi=110)
+    ax.bar(hs, vals, width=0.8, align="edge", color=[couleur_h.get(h, "#c9ced6") for h in hs])
+    ax.axhline(achat, color="#333", lw=1.4, ls="--")
+    ax.text(0.2, achat, f" votre tarif d'achat {ct(achat)} ct", va="bottom", fontsize=10, color="#333")
+    ax.axhline(0, color="#999", lw=0.8)
+    ax.set_xlim(0, 24)
+    ax.set_xticks(range(0, 25, 3))
+    ax.set_xticklabels([f"{h}h" for h in range(0, 25, 3)], fontsize=10)
+    ax.tick_params(axis="y", labelsize=10)
+    ax.set_ylabel("ct/kWh", fontsize=10)
+    ax.set_title("Prix de rachat de demain, heure par heure", fontsize=11, loc="left")
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    fig.tight_layout()
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png")
+    plt.close(fig)
+    return buf.getvalue()
+
+
+def mail_client(nom, g, jour_txt, ev, achat, go, prix_h):
+    """Retourne (sujet, texte brut, html, png)."""
+    from html import escape
+    if ev:
+        sujet = f"Demain {jour_txt} : " + " · ".join(e["action"] for e in ev)
+    else:
+        sujet = f"Demain {jour_txt} : pas de situation particulière"
+    lignes = [f"Bonjour {nom},", "", f"Demain {jour_txt}, situation particulière :", ""]
+    for e in ev:
+        lignes += [f"► {e['action']}", f"  {e['detail']}", ""]
+    if not ev:
+        lignes += ["Rien de particulier demain.", ""]
+    rappel = g.get("_rappel") or []
+    if rappel:
+        lignes += ["Rappel pour aujourd'hui : " + " · ".join(e["action"] for e in rappel), ""]
+    lignes += [f"Détail : {URL_PAGE}", "", "Nexergy", "",
+               "Pour ne plus recevoir ces alertes, répondez simplement à ce mail."]
+    texte = "\n".join(lignes)
+
+    blocs = "".join(
+        f'<div style="border-left:6px solid {COUL[e["type"]]};padding:8px 12px;margin:0 0 12px;background:#f6f7f9">'
+        f'<div style="font-size:18px;font-weight:bold;color:{COUL[e["type"]]}">{escape(e["action"])}</div>'
+        f'<div style="font-size:14px;color:#444;margin-top:4px">{escape(e["detail"])}</div></div>'
+        for e in ev) or '<p style="font-size:16px">Rien de particulier demain.</p>'
+    rappel_html = (
+        '<p style="font-size:14px;margin:12px 0;padding:8px 12px;background:#f6f7f9">'
+        "<b>Rappel pour aujourd'hui :</b> " + escape(" · ".join(e["action"] for e in rappel)) + "</p>"
+    ) if rappel else ""
+    html = f"""<!DOCTYPE html><html><body style="margin:0;padding:16px;font-family:Arial,Helvetica,sans-serif;color:#222">
+<div style="max-width:600px;margin:auto">
+<p style="font-size:15px;margin:0 0 12px">Bonjour {escape(nom)},<br>demain <b>{escape(jour_txt)}</b>, situation particulière ({escape(g['nom'])}) :</p>
+{blocs}
+<img src="cid:graph" alt="Graphique des prix de demain" style="width:100%;max-width:600px;height:auto;display:block;margin:8px 0">
+{rappel_html}
+<p style="font-size:13px;margin:12px 0"><a href="{URL_PAGE}">Voir le détail et le conseil pour vos appareils</a></p>
+<p style="font-size:13px;margin:0">Nexergy</p>
+<p style="font-size:11px;color:#888;margin-top:16px">Pour ne plus recevoir ces alertes, répondez simplement à ce mail.</p>
+</div></body></html>"""
+    return sujet, texte, html, graphique(prix_h, achat, go, ev)
 
 
 def texte_admin(jour_txt, annee_tar, src_tar, par_grd, prix_h, nb_envoyes, inconnus, nb_erreurs, test):
@@ -190,7 +250,7 @@ class Envoi:
         except Exception:  # noqa: BLE001
             pass
 
-    def envoyer(self, a, sujet, corps):
+    def envoyer(self, a, sujet, corps, html=None, png=None):
         msg = EmailMessage()
         msg["From"] = formataddr(("Nexergy", self.user))
         msg["To"] = a
@@ -198,6 +258,11 @@ class Envoi:
         msg["Date"] = formatdate(localtime=True)
         msg["Message-ID"] = make_msgid(domain=self.user.split("@")[-1])
         msg.set_content(corps)
+        if html:
+            msg.add_alternative(html, subtype="html")
+            if png:
+                msg.get_payload()[1].add_related(png, maintype="image", subtype="png", cid="<graph>",
+                                                 filename="prix-demain.png")
         self.smtp.send_message(msg)
 
 
@@ -229,11 +294,19 @@ def main():
         if t.date() == demain:
             prix_h[t.hour] = p["ct_chf_kwh"]
 
+    auj = date.fromisoformat(da["aujourd_hui"])
+    prix_auj = {}
+    for p in da["heure"]:
+        t = datetime.fromisoformat(p["t"])
+        if t.date() == auj:
+            prix_auj[t.hour] = p["ct_chf_kwh"]
+
     tarifs, src_tar = charger_tarifs()
     grds, annee_tar = grds_annee(tarifs, demain.year)
     par_grd = {}
     for g in grds.values():
         ev, achat, go = analyser(prix_h, g, demain.month)
+        g["_rappel"] = analyser(prix_auj, g, auj.month)[0] if prix_auj else []
         marche = g["pv"] == "marche" or demain.year < PREMIERE_ANNEE_MARCHE
         par_grd[g["nom"]] = (ev, achat, go, marche)
 
@@ -256,11 +329,17 @@ def main():
         if not test:
             for c, g, ev, achat, go in a_envoyer:
                 try:
-                    smtp.envoyer(c["email"], f"Électricité demain ({jour_txt}) : conseil Nexergy",
-                                 texte_client(c["nom"], g, jour_txt, ev, achat, go))
+                    sujet, texte, html, png = mail_client(c["nom"], g, jour_txt, ev, achat, go, prix_h)
+                    smtp.envoyer(c["email"], sujet, texte, html, png)
                     nb_envoyes += 1
                 except Exception as e:  # noqa: BLE001
                     print(f"Échec d'un envoi client : {type(e).__name__}")
+        if test:
+            # Exemple de mail client pour voir le rendu : un GRD avec alerte, sinon le premier.
+            g = next((grds[norm(n)] for n, v in par_grd.items() if v[0]), next(iter(grds.values())))
+            ev, achat, go, _ = par_grd[g["nom"]]
+            sujet, texte, html, png = mail_client("Prénom Nom", g, jour_txt, ev, achat, go, prix_h)
+            smtp.envoyer(admin, "[TEST exemple client] " + sujet, texte, html, png)
         if quelque_chose or test or inconnus or nb_erreurs:
             smtp.envoyer(admin, ("[TEST] " if test else "") + f"Day-ahead {jour_txt} : résumé des alertes",
                          texte_admin(jour_txt, annee_tar, src_tar, par_grd, prix_h,
