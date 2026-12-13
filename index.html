@@ -398,7 +398,7 @@ function render(){
   $('bTomorrow').classList.toggle('on',view==='tomorrow');
   if(!slots.length){
     $('kpis').innerHTML='';$('chart').innerHTML='';$('strip').innerHTML='';
-    $('advice').innerHTML=`<div class="tip neg"><strong>Pas de données pour le ${date}</strong>${view==='tomorrow'?'Les prix de demain sont publiés vers 12 h 45 ; la page se met à jour automatiquement dès leur publication.':'Utilisez « Actualiser » ou la saisie manuelle ci-dessous.'}</div>`;
+    $('advice').innerHTML=`<div class="tip neg"><strong>Pas de données pour le ${date}</strong>${view==='tomorrow'?'Les prix de demain sont publiés vers 12 h 45 ; la page se met à jour automatiquement peu après, en général entre 13 h et 14 h.':'Utilisez « Actualiser » ou la saisie manuelle ci-dessous.'}</div>`;
     return;
   }
   const cost=slots[0].cost, sun=sunWindow(date);
@@ -540,7 +540,7 @@ function advise(date,cost,sun,sunSlots,sellNow,neg,avgInj){
   if(E.evK>0&&E.evKw>0){
     const title='🚗 Recharge du véhicule électrique';
     const lab=`${E.evDay?'demain':"aujourd'hui"} à ${E.evTime}`;
-    const note=(E.missing?' Les prix de demain ne sont pas encore publiés : le plan sera à revoir après 12 h 45.':'')+(E.short>0.05?` Attention : seuls ${f1(E.evK-E.short)} kWh sur ${f1(E.evK)} peuvent être chargés avant ${lab} avec cette borne.`:'');
+    const note=(E.missing?' Les prix de demain ne sont pas encore publiés : le plan sera à revoir en début d'après-midi (entre 13 h et 14 h).':'')+(E.short>0.05?` Attention : seuls ${f1(E.evK-E.short)} kWh sur ${f1(E.evK)} peuvent être chargés avant ${lab} avec cette borne.`:'');
     if(E.reason==='passe'){
       A.push(['neg',title,`L'échéance (${lab}) est déjà dépassée : choisissez-en une autre dans « Ma voiture ».`]);
     }else if(E.pv.length){

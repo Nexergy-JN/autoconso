@@ -104,6 +104,11 @@ def update_historique(pts, step_min):
 def main():
     today = datetime.now(TZ).date()
     tomorrow = today + timedelta(days=1)
+    if OUT.exists():
+        old = json.loads(OUT.read_text(encoding="utf-8"))
+        if old.get("demain_disponible") and old.get("demain") == tomorrow.isoformat():
+            print("Prix de demain déjà enregistrés : rien à faire.")
+            return 0
     pts = get_prices(today, tomorrow + timedelta(days=1))
 
     # Les données de la veille (si l'API en renvoie) sont écartées
