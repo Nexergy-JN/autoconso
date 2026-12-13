@@ -2,10 +2,17 @@ name: Mise à jour day-ahead
 
 on:
   schedule:
-    # Heures en UTC. 11:20 et 13:20 UTC = 12:20 et 14:20 en hiver (13:20 / 15:20 en été).
-    # Le 2e passage rattrape un éventuel retard de publication.
-    - cron: "20 11 * * *"
-    - cron: "20 13 * * *"
+    # Heures en UTC (hiver = UTC+1, été = UTC+2). Les prix sortent vers 12 h 45 heure suisse.
+    # Plusieurs passages, car GitHub démarre souvent les tâches planifiées avec du retard
+    # (jusqu'à une heure). Un passage qui trouve les prix de demain déjà enregistrés
+    # s'arrête aussitôt, sans rien commiter. Minutes « impaires » : moins d'attente chez GitHub.
+    - cron: "52 10 * * *"   # été 12:52
+    - cron: "52 11 * * *"   # hiver 12:52 / été 13:52
+    - cron: "07 12 * * *"   # hiver 13:07
+    - cron: "22 12 * * *"   # hiver 13:22
+    - cron: "37 12 * * *"   # hiver 13:37
+    - cron: "17 13 * * *"   # rattrapage
+    - cron: "17 15 * * *"   # rattrapage tardif
   workflow_dispatch:      # bouton « Run workflow » pour lancer à la main
     inputs:
       test_mail:
