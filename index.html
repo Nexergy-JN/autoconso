@@ -388,7 +388,10 @@ function render(){
   const date=dateOf(view==='today'?0:1);
   slots=buildSlots(date);
   allSlots=[...buildSlots(dateOf(0)).map(s=>({...s,dayIdx:0})),...buildSlots(dateOf(1)).map(s=>({...s,dayIdx:1}))];
-  $('chartTitle').textContent='Que faire de mon courant solaire, '+(res==='15'?"quart d'heure par quart d'heure":'heure par heure')+' ?';
+  const jour=d=>d?new Date(d+'T12:00:00Z').toLocaleDateString('fr-CH',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).replace(',',''):'';
+  const court=d=>d?d.slice(8,10)+'.'+d.slice(5,7):'';
+  $('chartTitle').textContent=(date?(adminDates?(j=>j[0].toUpperCase()+j.slice(1))(jour(date)):(view==='today'?"Aujourd'hui, ":'Demain, ')+jour(date))+' : ':'')+'que faire de mon courant solaire, '+(res==='15'?"quart d'heure par quart d'heure":'heure par heure')+' ?';
+  if(!adminDates){$('bToday').textContent="Aujourd'hui "+court(dateOf(0));$('bTomorrow').textContent='Demain '+court(dateOf(1))}
   pvInfo();updBtns();
   $('bToday').classList.toggle('on',view==='today');
   $('bTomorrow').classList.toggle('on',view==='tomorrow');
