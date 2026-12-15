@@ -41,3 +41,6 @@ Huawei SUN2000 en Modbus TCP (via le SDongle). **Sécurité locale** : fichier i
 uv run scripts/brider_huawei.py --hote 192.168.1.50 --lire                       # lecture seule
 uv run scripts/brider_huawei.py --hote 192.168.1.50 --profil rachat_negatif_oiken  # cron */5
 ```
+
+Sans compteur Huawei, l'onduleur ne peut limiter que sa production totale : `--production-min 1500`
+garde 1,5 kW pendant les créneaux (part fixe d'autoconsommation) au lieu de couper à 0.

@@ -5,7 +5,7 @@
 """Appliquer sur un onduleur Huawei SUN2000 les consignes de bridage publiées par l'appli autoconso.
 
 Nexergy - script à lancer toutes les 5 minutes (cron) sur un appareil du réseau local
-(Raspberry Pi, NAS...). Il ne calcule rien : l'Action GitHub « Mise à jour day-ahead »
+(Raspberry Pi, NAS, PC...). Il ne calcule rien : l'Action GitHub « Mise à jour day-ahead »
 publie data/consignes.json (créneaux où brider, par profil), ce script l'applique.
 
 Principe
@@ -13,7 +13,8 @@ Principe
      du profil choisi (--profil, défaut spot_negatif).
   2. Si oui, limite l'injection à la consigne (0 W en général) :
        - avec compteur DTSU666-H : injection max = consigne (la maison reste alimentée) ;
-       - sans compteur            : production réduite (0 % pour 0 W).
+       - sans compteur            : production réduite à --production-min (défaut 0 W),
+                                    pour garder une part fixe d'autoconsommation.
   3. Sinon, remet EXACTEMENT les réglages d'origine (sauvegardés au premier bridage).
   Sécurité locale : fichier injoignable, périmé ou invalide => fonctionnement normal.
   N'écrit dans l'onduleur qu'aux changements de consigne (quelques dizaines de fois par an).
@@ -135,7 +136,7 @@ async def lire_reglages(appareil) -> dict:
     return out
 
 
-async def brider(appareil, avec_compteur: bool, injection_w: int, puissance_w: int) -> None:
+async def brider(appareil, avec_compteur: bool, injection_w: int, puissance_w: int, production_min_w: int = 0) -> None:
     from huawei_solar import register_names as rn
     from huawei_solar.register_values import ActivePowerControlMode as M
 
@@ -143,8 +144,10 @@ async def brider(appareil, avec_compteur: bool, injection_w: int, puissance_w: i
         await appareil.set(rn.MAXIMUM_FEED_GRID_POWER_WATT, injection_w)
         await appareil.set(rn.ACTIVE_POWER_CONTROL_MODE, M.POWER_LIMITED_GRID_CONNECTION_WATT)
     else:
-        # sans compteur, on ne peut limiter que la production totale
-        await appareil.set(rn.ACTIVE_POWER_PERCENTAGE_DERATING, round(min(100.0, 100.0 * injection_w / puissance_w), 1))
+        # sans compteur, on ne peut limiter que la production totale : on garde au moins
+        # production_min_w pour couvrir une part fixe de l'autoconsommation
+        w = max(injection_w, production_min_w)
+        await appareil.set(rn.ACTIVE_POWER_PERCENTAGE_DERATING, round(min(100.0, 100.0 * w / puissance_w), 1))
 
 
 async def retablir(appareil, origine: dict, avec_compteur: bool) -> None:
@@ -204,10 +207,11 @@ async def principal(a) -> int:
             etat = {"bride": True, "avec_compteur": compteur, "origine": origine, "consigne_w": w,
                     "depuis": datetime.now().isoformat(timespec="minutes")}
             ecrire_etat(a.etat, etat)
-            await brider(appareil, compteur, w, a.puissance)
-            print(f"-> injection bridée à {w} W" + ("" if compteur else " (sans compteur : production réduite)"))
+            await brider(appareil, compteur, w, a.puissance, a.production_min)
+            print(f"-> injection bridée à {w} W" if compteur
+                  else f"-> production limitée à {max(w, a.production_min)} W (sans compteur)")
         elif w is not None and etat.get("consigne_w") != w:
-            await brider(appareil, etat["avec_compteur"], w, a.puissance)
+            await brider(appareil, etat["avec_compteur"], w, a.puissance, a.production_min)
             etat["consigne_w"] = w
             ecrire_etat(a.etat, etat)
             print(f"-> nouvelle consigne : {w} W")
@@ -235,6 +239,9 @@ def main() -> None:
                    help="profil de consignes : spot_negatif (défaut) ou rachat_negatif_<grd>, ex. rachat_negatif_oiken")
     p.add_argument("--puissance", type=int, default=17000,
                    help="puissance nominale de l'onduleur en W (sert seulement sans compteur)")
+    p.add_argument("--production-min", type=int, default=0,
+                   help="sans compteur : production gardée pendant un bridage, en W (ex. 1500 = 1,5 kW "
+                        "pour couvrir la consommation de base). Défaut 0 = coupure complète.")
     p.add_argument("--url", default=URL_CONSIGNES)
     p.add_argument("--etat", type=Path, default=ETAT_DEFAUT)
     g = p.add_mutually_exclusive_group()
