@@ -176,7 +176,12 @@ async def principal(a) -> int:
         print(f"état enregistré : {'bridé' if etat.get('bride') else 'normal'}")
         return 0
 
-    appareil = await connecter(a.hote, a.port, a.unite, a.mot_de_passe)
+    try:
+        appareil = await asyncio.wait_for(connecter(a.hote, a.port, a.unite, a.mot_de_passe), 30)
+    except (Exception, asyncio.TimeoutError) as e:
+        print(f"Connexion à l'onduleur impossible ({a.hote}:{a.port}, adresse {a.unite}) : {e!r}")
+        print("Vérifiez l'IP du SDongle, Modbus TCP activé sans restriction, et l'adresse esclave (1 ou 0).")
+        return 2
     try:
         compteur = await a_un_compteur(appareil)
 
