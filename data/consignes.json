@@ -1,0 +1,46 @@
+{
+ "version": 1,
+ "genere_le": "2026-12-15T11:26+01:00",
+ "prix_du": "2026-12-14T13:25+01:00",
+ "valable_jusqu_a": "2026-12-16T00:00+01:00",
+ "validite_max_h": 48,
+ "regle": "Hors créneau, ou si ce fichier est périmé ou illisible : fonctionnement normal.",
+ "profils": {
+  "spot_negatif": {
+   "description": "Brider quand le prix spot CH est négatif.",
+   "creneaux": []
+  },
+  "rachat_negatif_oiken": {
+   "description": "Brider quand spot + garantie d'origine Oiken est négatif.",
+   "creneaux": []
+  },
+  "rachat_negatif_sinergy": {
+   "description": "Brider quand spot + garantie d'origine Sinergy est négatif.",
+   "creneaux": []
+  },
+  "rachat_negatif_genedis": {
+   "description": "Brider quand spot + garantie d'origine Genedis est négatif.",
+   "creneaux": []
+  },
+  "rachat_negatif_sedrebovernier": {
+   "description": "Brider quand spot + garantie d'origine SEDRE Bovernier est négatif.",
+   "creneaux": []
+  },
+  "rachat_negatif_sedrebagne": {
+   "description": "Brider quand spot + garantie d'origine SEDRE Bagne est négatif.",
+   "creneaux": []
+  },
+  "rachat_negatif_sedresembrancher": {
+   "description": "Brider quand spot + garantie d'origine SEDRE Sembrancher est négatif.",
+   "creneaux": []
+  },
+  "rachat_negatif_romandeenergievaud": {
+   "description": "Brider quand spot + garantie d'origine Romande Energie Vaud est négatif.",
+   "creneaux": []
+  },
+  "rachat_negatif_romandeenergiebasvalais": {
+   "description": "Brider quand spot + garantie d'origine Romande Energie Bas Valais est négatif.",
+   "creneaux": []
+  }
+ }
+}

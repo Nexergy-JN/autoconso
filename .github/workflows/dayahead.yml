@@ -39,6 +39,11 @@ jobs:
       - name: Récupérer les prix day-ahead CH
         run: python scripts/fetch_dayahead.py
 
+      - name: Consignes de bridage PV (data/consignes.json)
+        # Ne bloque jamais la mise à jour des prix.
+        continue-on-error: true
+        run: python scripts/consignes.py
+
       - name: Alertes mail du lendemain
         # Ne bloque jamais la mise à jour des prix, même si l'envoi échoue.
         continue-on-error: true

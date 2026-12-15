@@ -1,0 +1,252 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["huawei-solar==3.2.4"]
+# ///
+"""Appliquer sur un onduleur Huawei SUN2000 les consignes de bridage publiées par l'appli autoconso.
+
+Nexergy - script à lancer toutes les 5 minutes (cron) sur un appareil du réseau local
+(Raspberry Pi, NAS...). Il ne calcule rien : l'Action GitHub « Mise à jour day-ahead »
+publie data/consignes.json (créneaux où brider, par profil), ce script l'applique.
+
+Principe
+  1. Télécharge consignes.json et cherche si l'heure actuelle tombe dans un créneau
+     du profil choisi (--profil, défaut spot_negatif).
+  2. Si oui, limite l'injection à la consigne (0 W en général) :
+       - avec compteur DTSU666-H : injection max = consigne (la maison reste alimentée) ;
+       - sans compteur            : production réduite (0 % pour 0 W).
+  3. Sinon, remet EXACTEMENT les réglages d'origine (sauvegardés au premier bridage).
+  Sécurité locale : fichier injoignable, périmé ou invalide => fonctionnement normal.
+  N'écrit dans l'onduleur qu'aux changements de consigne (quelques dizaines de fois par an).
+
+Utilisation
+  uv run brider_huawei.py --hote 192.168.1.50 --lire        # lecture seule, aucun changement
+  uv run brider_huawei.py --simuler                         # affiche la décision, n'écrit rien
+  uv run brider_huawei.py --hote 192.168.1.50               # fonctionnement normal (cron)
+  uv run brider_huawei.py --hote 192.168.1.50 --retablir    # remet les réglages d'origine
+  uv run brider_huawei.py --hote 192.168.1.50 --test-bridage  # bride tout de suite (essai), puis --retablir
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import sys
+import urllib.request
+from datetime import datetime, timedelta
+from pathlib import Path
+
+URL_CONSIGNES = "https://nexergy-jn.github.io/autoconso/data/consignes.json"
+ETAT_DEFAUT = Path.home() / ".brider_huawei_etat.json"
+VERSION_CONNUE = 1
+
+
+# ---------------------------------------------------------------- consignes
+
+def lire_json(url: str) -> dict:
+    req = urllib.request.Request(url, headers={"User-Agent": "brider-huawei/2.0", "Cache-Control": "no-cache"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.load(r)
+
+
+def consigne_actuelle(c: dict, profil: str, maintenant: datetime) -> tuple[int | None, str]:
+    """Injection max (W) à appliquer maintenant, ou None = fonctionnement normal."""
+    if c.get("version") != VERSION_CONNUE:
+        return None, f"version de consignes inconnue ({c.get('version')})"
+    genere = datetime.fromisoformat(c["genere_le"])
+    if maintenant - genere > timedelta(hours=float(c.get("validite_max_h", 48))):
+        return None, f"consignes périmées (générées le {genere:%d.%m %H:%M})"
+    if maintenant >= datetime.fromisoformat(c["valable_jusqu_a"]):
+        return None, "consignes expirées"
+    p = c.get("profils", {}).get(profil)
+    if p is None:
+        return None, f"profil « {profil} » absent du fichier"
+    for cr in p.get("creneaux", []):
+        if datetime.fromisoformat(cr["debut"]) <= maintenant < datetime.fromisoformat(cr["fin"]):
+            w = int(cr["injection_max_w"])
+            if w < 0:
+                return None, "consigne invalide"
+            return w, f"créneau {cr['debut'][11:16]}-{cr['fin'][11:16]} : injection max {w} W"
+    return None, "hors créneau"
+
+
+def decider(url: str, profil: str) -> tuple[int | None, str]:
+    """Retourne (injection max en W ou None, explication). Toute erreur => None (normal)."""
+    maintenant = datetime.now().astimezone()
+    try:
+        w, pourquoi = consigne_actuelle(lire_json(url), profil, maintenant)
+    except Exception as e:  # réseau, JSON, clé manquante...
+        w, pourquoi = None, f"consignes illisibles ({e})"
+    return w, f"{maintenant:%d.%m %H:%M} [{profil}] {pourquoi} -> {'BRIDER' if w is not None else 'normal'}"
+
+
+# ---------------------------------------------------------------- état
+
+def lire_etat(fichier: Path) -> dict:
+    try:
+        return json.loads(fichier.read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {"bride": False}
+
+
+def ecrire_etat(fichier: Path, etat: dict) -> None:
+    fichier.write_text(json.dumps(etat, indent=1))
+
+
+# ---------------------------------------------------------------- onduleur
+
+async def connecter(hote: str, port: int, unite: int, mot_de_passe: str | None):
+    from huawei_solar import create_device_instance, create_tcp_client
+
+    client = create_tcp_client(hote, port, unit_id=unite)
+    appareil = await create_device_instance(client)
+    if mot_de_passe and hasattr(appareil, "login"):
+        await appareil.login("installer", mot_de_passe)
+    return appareil
+
+
+async def a_un_compteur(appareil) -> bool:
+    from huawei_solar import register_names as rn
+    from huawei_solar.register_values import MeterStatus
+
+    try:
+        return (await appareil.get(rn.METER_STATUS)).value == MeterStatus.NORMAL
+    except Exception:
+        return False
+
+
+async def lire_reglages(appareil) -> dict:
+    from huawei_solar import register_names as rn
+
+    noms = {
+        "mode": rn.ACTIVE_POWER_CONTROL_MODE,
+        "injection_max_w": rn.MAXIMUM_FEED_GRID_POWER_WATT,
+        "injection_max_pct": rn.MAXIMUM_FEED_GRID_POWER_PERCENT,
+        "production_pct": rn.ACTIVE_POWER_PERCENTAGE_DERATING,
+    }
+    out = {}
+    for cle, nom in noms.items():
+        try:
+            v = (await appareil.get(nom)).value
+            out[cle] = int(v) if cle == "mode" else v
+        except Exception as e:
+            out[cle] = None
+            print(f"  (lecture {cle} impossible : {e})")
+    return out
+
+
+async def brider(appareil, avec_compteur: bool, injection_w: int, puissance_w: int) -> None:
+    from huawei_solar import register_names as rn
+    from huawei_solar.register_values import ActivePowerControlMode as M
+
+    if avec_compteur:
+        await appareil.set(rn.MAXIMUM_FEED_GRID_POWER_WATT, injection_w)
+        await appareil.set(rn.ACTIVE_POWER_CONTROL_MODE, M.POWER_LIMITED_GRID_CONNECTION_WATT)
+    else:
+        # sans compteur, on ne peut limiter que la production totale
+        await appareil.set(rn.ACTIVE_POWER_PERCENTAGE_DERATING, round(min(100.0, 100.0 * injection_w / puissance_w), 1))
+
+
+async def retablir(appareil, origine: dict, avec_compteur: bool) -> None:
+    from huawei_solar import register_names as rn
+    from huawei_solar.register_values import ActivePowerControlMode as M
+
+    if avec_compteur:
+        if origine.get("injection_max_w") is not None:
+            await appareil.set(rn.MAXIMUM_FEED_GRID_POWER_WATT, int(origine["injection_max_w"]))
+        if origine.get("injection_max_pct") is not None:
+            await appareil.set(rn.MAXIMUM_FEED_GRID_POWER_PERCENT, float(origine["injection_max_pct"]))
+        mode = origine.get("mode")
+        await appareil.set(rn.ACTIVE_POWER_CONTROL_MODE, M(mode) if mode is not None else M.UNLIMITED)
+    else:
+        pct = origine.get("production_pct")
+        await appareil.set(rn.ACTIVE_POWER_PERCENTAGE_DERATING, float(pct) if pct is not None else 100.0)
+
+
+# ---------------------------------------------------------------- programme
+
+async def principal(a) -> int:
+    etat = lire_etat(a.etat)
+
+    if a.simuler:
+        print(decider(a.url, a.profil)[1])
+        print(f"état enregistré : {'bridé' if etat.get('bride') else 'normal'}")
+        return 0
+
+    appareil = await connecter(a.hote, a.port, a.unite, a.mot_de_passe)
+    try:
+        compteur = await a_un_compteur(appareil)
+
+        if a.lire:
+            print(f"compteur Huawei détecté : {'oui' if compteur else 'non'}")
+            for k, v in (await lire_reglages(appareil)).items():
+                print(f"  {k} = {v}")
+            return 0
+
+        if a.retablir:
+            if etat.get("bride"):
+                await retablir(appareil, etat["origine"], etat["avec_compteur"])
+                ecrire_etat(a.etat, {"bride": False})
+                print("réglages d'origine remis")
+            else:
+                print("rien à faire : pas bridé")
+            return 0
+
+        if a.test_bridage:
+            w, explication = 0, "essai manuel : injection max 0 W -> BRIDER"
+        else:
+            w, explication = decider(a.url, a.profil)
+        print(explication)
+
+        if w is not None and not etat.get("bride"):
+            origine = await lire_reglages(appareil)
+            # on enregistre l'origine AVANT d'écrire, pour toujours pouvoir revenir
+            etat = {"bride": True, "avec_compteur": compteur, "origine": origine, "consigne_w": w,
+                    "depuis": datetime.now().isoformat(timespec="minutes")}
+            ecrire_etat(a.etat, etat)
+            await brider(appareil, compteur, w, a.puissance)
+            print(f"-> injection bridée à {w} W" + ("" if compteur else " (sans compteur : production réduite)"))
+        elif w is not None and etat.get("consigne_w") != w:
+            await brider(appareil, etat["avec_compteur"], w, a.puissance)
+            etat["consigne_w"] = w
+            ecrire_etat(a.etat, etat)
+            print(f"-> nouvelle consigne : {w} W")
+        elif w is None and etat.get("bride"):
+            await retablir(appareil, etat["origine"], etat["avec_compteur"])
+            ecrire_etat(a.etat, {"bride": False})
+            print("-> réglages d'origine remis")
+        else:
+            print("-> aucun changement")
+        return 0
+    finally:
+        try:
+            await appareil.stop()
+        except Exception:
+            pass
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--hote", help="adresse IP du SDongle, ex. 192.168.1.50")
+    p.add_argument("--port", type=int, default=502)
+    p.add_argument("--unite", type=int, default=1, help="unit ID Modbus de l'onduleur (1 via SDongle)")
+    p.add_argument("--mot-de-passe", help="mot de passe 'installer' si le SDongle refuse l'écriture")
+    p.add_argument("--profil", default="spot_negatif",
+                   help="profil de consignes : spot_negatif (défaut) ou rachat_negatif_<grd>, ex. rachat_negatif_oiken")
+    p.add_argument("--puissance", type=int, default=17000,
+                   help="puissance nominale de l'onduleur en W (sert seulement sans compteur)")
+    p.add_argument("--url", default=URL_CONSIGNES)
+    p.add_argument("--etat", type=Path, default=ETAT_DEFAUT)
+    g = p.add_mutually_exclusive_group()
+    g.add_argument("--lire", action="store_true", help="lecture seule des réglages")
+    g.add_argument("--simuler", action="store_true", help="affiche la décision sans toucher à l'onduleur")
+    g.add_argument("--retablir", action="store_true", help="remet les réglages d'origine")
+    g.add_argument("--test-bridage", action="store_true", help="bride tout de suite (essai), à annuler par --retablir")
+    a = p.parse_args()
+    if not a.simuler and not a.hote:
+        p.error("--hote est obligatoire (sauf avec --simuler)")
+    sys.exit(asyncio.run(principal(a)))
+
+
+if __name__ == "__main__":
+    main()
