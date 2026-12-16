@@ -15,6 +15,8 @@ Principe
        - avec compteur DTSU666-H : injection max = consigne (la maison reste alimentée) ;
        - sans compteur            : production réduite à --production-min (défaut 0 W),
                                     pour garder une part fixe d'autoconsommation.
+     Exception : si une borne Huawei (SCharger) est en charge ou attend le solaire,
+     on ne bride pas, la voiture absorbe le surplus.
   3. Sinon, remet EXACTEMENT les réglages d'origine (sauvegardés au premier bridage).
   Sécurité locale : fichier injoignable, périmé ou invalide => fonctionnement normal.
   N'écrit dans l'onduleur qu'aux changements de consigne (quelques dizaines de fois par an).
@@ -116,6 +118,46 @@ async def a_un_compteur(appareil) -> bool:
         return False
 
 
+# Borne Huawei (SCharger) derrière le même dongle : état du pistolet (registre 31006)
+ETATS_BORNE_SOLAIRE = {3, 8, 10, 11}  # en charge, démarrage, attente solaire, charge solaire
+
+
+async def lister_appareils(appareil) -> list:
+    """Appareils vus par le dongle (onduleur, compteur, borne...) avec leur adresse Modbus."""
+    from huawei_solar import get_device_infos
+
+    for client in (appareil.client.for_unit_id(0), appareil.client):
+        try:
+            infos = await get_device_infos(client)
+            if infos:
+                return infos
+        except Exception:
+            continue
+    return []
+
+
+async def adresse_borne(appareil, forcee: int | None) -> int | None:
+    if forcee is not None:
+        return forcee
+    for i in await lister_appareils(appareil):
+        if i.device_id is not None and (i.model or "").startswith("SmartAcGun"):
+            return i.device_id
+    return None
+
+
+async def etat_borne(appareil, unite: int) -> tuple[int, float] | None:
+    """(état du pistolet, puissance de charge kW), ou None si illisible."""
+    from huawei_solar import register_names as rn
+
+    try:
+        c = appareil.client.for_unit_id(unite)
+        etat = int((await c.get(rn.CHARGER_GUN_WORK_STATUS)).value)
+        kw = float((await c.get(rn.CHARGER_GUN_OUTPUT_POWER)).value)
+        return etat, kw
+    except Exception:
+        return None
+
+
 async def lire_reglages(appareil) -> dict:
     from huawei_solar import register_names as rn
 
@@ -189,6 +231,15 @@ async def principal(a) -> int:
             print(f"compteur Huawei détecté : {'oui' if compteur else 'non'}")
             for k, v in (await lire_reglages(appareil)).items():
                 print(f"  {k} = {v}")
+            print("appareils vus par le dongle :")
+            for i in await lister_appareils(appareil):
+                print(f"  adresse {i.device_id} : {i.model} (logiciel {i.software_version})")
+            ub = await adresse_borne(appareil, a.unite_borne)
+            if ub is None:
+                print("borne Huawei : non trouvée")
+            else:
+                eb = await etat_borne(appareil, ub)
+                print(f"borne Huawei (adresse {ub}) : " + (f"état {eb[0]}, {eb[1]} kW" if eb else "illisible"))
             return 0
 
         if a.retablir:
@@ -205,6 +256,20 @@ async def principal(a) -> int:
         else:
             w, explication = decider(a.url, a.profil)
         print(explication)
+
+        if w is not None and not a.test_bridage and not a.sans_borne:
+            try:
+                ub = await adresse_borne(appareil, a.unite_borne)
+                eb = await etat_borne(appareil, ub) if ub is not None else None
+            except Exception:
+                eb = None  # borne illisible : on applique la consigne
+            if eb and eb[0] in ETATS_BORNE_SOLAIRE:
+                # la voiture absorbe (ou attend) le surplus : on ne bride pas, sinon la borne
+                # en mode solaire ne verrait plus de surplus et s'arrêterait
+                print(f"   borne en charge / attente solaire (état {eb[0]}, {eb[1]} kW) -> pas de bridage")
+                w = None
+            elif eb:
+                print(f"   borne sans charge (état {eb[0]}) -> bridage")
 
         if w is not None and not etat.get("bride"):
             origine = await lire_reglages(appareil)
@@ -247,6 +312,8 @@ def main() -> None:
     p.add_argument("--production-min", type=int, default=0,
                    help="sans compteur : production gardée pendant un bridage, en W (ex. 1500 = 1,5 kW "
                         "pour couvrir la consommation de base). Défaut 0 = coupure complète.")
+    p.add_argument("--unite-borne", type=int, help="adresse Modbus de la borne Huawei (sinon détectée)")
+    p.add_argument("--sans-borne", action="store_true", help="ignorer la borne Huawei")
     p.add_argument("--url", default=URL_CONSIGNES)
     p.add_argument("--etat", type=Path, default=ETAT_DEFAUT)
     g = p.add_mutually_exclusive_group()
