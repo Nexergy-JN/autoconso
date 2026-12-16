@@ -158,6 +158,18 @@ async def etat_borne(appareil, unite: int) -> tuple[int, float] | None:
         return None
 
 
+async def consommation_maison(appareil) -> float | None:
+    """Consommation de la maison en W = production onduleur - injection au compteur."""
+    from huawei_solar import register_names as rn
+
+    try:
+        prod = float((await appareil.get(rn.ACTIVE_POWER)).value)
+        injection = float((await appareil.get(rn.POWER_METER_ACTIVE_POWER)).value)  # + = vers le réseau
+        return prod - injection
+    except Exception:
+        return None
+
+
 async def lire_reglages(appareil) -> dict:
     from huawei_solar import register_names as rn
 
@@ -234,6 +246,8 @@ async def principal(a) -> int:
             print("appareils vus par le dongle :")
             for i in await lister_appareils(appareil):
                 print(f"  adresse {i.device_id} : {i.model} (logiciel {i.software_version})")
+            conso = await consommation_maison(appareil)
+            print(f"consommation maison : {conso:.0f} W" if conso is not None else "consommation maison : illisible")
             ub = await adresse_borne(appareil, a.unite_borne)
             if ub is None:
                 print("borne Huawei : non trouvée")
@@ -270,6 +284,14 @@ async def principal(a) -> int:
                 w = None
             elif eb:
                 print(f"   borne sans charge (état {eb[0]}) -> bridage")
+            elif a.conso_voiture > 0:
+                # borne illisible : repli sur la consommation de la maison (onduleur - injection compteur)
+                conso = await consommation_maison(appareil)
+                if conso is not None and conso >= a.conso_voiture:
+                    print(f"   maison {conso:.0f} W >= {a.conso_voiture} W (voiture en charge ?) -> pas de bridage")
+                    w = None
+                elif conso is not None:
+                    print(f"   maison {conso:.0f} W -> bridage")
 
         if w is not None and not etat.get("bride"):
             origine = await lire_reglages(appareil)
@@ -314,6 +336,9 @@ def main() -> None:
                         "pour couvrir la consommation de base). Défaut 0 = coupure complète.")
     p.add_argument("--unite-borne", type=int, help="adresse Modbus de la borne Huawei (sinon détectée)")
     p.add_argument("--sans-borne", action="store_true", help="ignorer la borne Huawei")
+    p.add_argument("--conso-voiture", type=int, default=2500,
+                   help="si la borne est illisible : pas de bridage quand la maison consomme au moins "
+                        "ces W (voiture en charge probable). 0 = désactivé. Défaut 2500.")
     p.add_argument("--url", default=URL_CONSIGNES)
     p.add_argument("--etat", type=Path, default=ETAT_DEFAUT)
     g = p.add_mutually_exclusive_group()
