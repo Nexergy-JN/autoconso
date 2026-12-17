@@ -15,8 +15,9 @@ Principe
        - avec compteur DTSU666-H : injection max = consigne (la maison reste alimentée) ;
        - sans compteur            : production réduite à --production-min (défaut 0 W),
                                     pour garder une part fixe d'autoconsommation.
-     Exception : si une borne Huawei (SCharger) est en charge ou attend le solaire,
-     on ne bride pas, la voiture absorbe le surplus.
+     Avec --borne (installation avec borne de recharge) : si la voiture charge, l'injection
+     est limitée à --marge-voiture (500 W) au lieu de 0, et le bridage est relâché 5 min
+     toutes les 30 min pour laisser démarrer une voiture branchée entre-temps.
   3. Sinon, remet EXACTEMENT les réglages d'origine (sauvegardés au premier bridage).
   Sécurité locale : fichier injoignable, périmé ou invalide => fonctionnement normal.
   N'écrit dans l'onduleur qu'aux changements de consigne (quelques dizaines de fois par an).
@@ -271,7 +272,7 @@ async def principal(a) -> int:
             w, explication = decider(a.url, a.profil)
         print(explication)
 
-        if w is not None and not a.test_bridage and not a.sans_borne:
+        if w is not None and not a.test_bridage and a.borne:
             en_charge = None  # None = inconnu
             try:
                 ub = await adresse_borne(appareil, a.unite_borne)
@@ -343,7 +344,9 @@ def main() -> None:
                    help="sans compteur : production gardée pendant un bridage, en W (ex. 1500 = 1,5 kW "
                         "pour couvrir la consommation de base). Défaut 0 = coupure complète.")
     p.add_argument("--unite-borne", type=int, help="adresse Modbus de la borne Huawei (sinon détectée)")
-    p.add_argument("--sans-borne", action="store_true", help="ignorer la borne Huawei")
+    p.add_argument("--borne", action="store_true",
+                   help="installation AVEC borne de recharge : active la marge pendant la charge et la fenêtre "
+                        "de démarrage. Sans cette option : bridage simple à la consigne (0 W).")
     p.add_argument("--marge-voiture", type=int, default=500,
                    help="voiture en charge : injection max laissée (W) pour que la borne voie un surplus. "
                         "0 = ne pas brider du tout pendant la charge. Défaut 500.")

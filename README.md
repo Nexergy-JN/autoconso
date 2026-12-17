@@ -42,5 +42,7 @@ uv run scripts/brider_huawei.py --hote 192.168.1.50 --lire                      
 uv run scripts/brider_huawei.py --hote 192.168.1.50 --profil rachat_negatif_oiken  # cron */5
 ```
 
+Avec une borne de recharge, ajouter `--borne` : marge de 500 W pendant la charge (`--marge-voiture`) et relâche 5 min / 30 min pour laisser démarrer la voiture. Sans `--borne` : bridage simple à 0 W.
+
 Sans compteur Huawei, l'onduleur ne peut limiter que sa production totale : `--production-min 1500`
 garde 1,5 kW pendant les créneaux (part fixe d'autoconsommation) au lieu de couper à 0.
