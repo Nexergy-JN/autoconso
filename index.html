@@ -688,7 +688,7 @@ function monoPath(p){ // interpolation cubique monotone (pas de dépassement)
   return d;
 }
 function drawChart(date,cost,sun){
-  const W=900,H=330,L=44,R=40,T=14,B=30,iw=W-L-R,ih=H-T-B;
+  const BB=batSel?22:0,W=900,H=330+BB,L=44,R=40,T=14+BB,B=30,iw=W-L-R,ih=H-T-B; // BB : place réservée au bandeau batterie, au-dessus de la zone du graphique
   const vals=slots.map(s=>s.inj).concat([cost,0]);
   let lo=Math.min(...vals),hi=Math.max(...vals);
   lo=Math.floor(Math.min(lo,0)/5)*5;hi=Math.ceil((hi+1)/5)*5;
@@ -709,8 +709,8 @@ function drawChart(date,cost,sun){
       grp.forEach(r=>{
         const x0=x(r.start),w=(r.end-r.start)*bw;
         g+=`<rect x="${x0}" y="${T}" width="${w}" height="${ih}" fill="${col}" fill-opacity=".16" stroke="${col}" stroke-width="2" stroke-dasharray="5 3" rx="3"/>`;
-        g+=`<text x="${x0+w/2}" y="${T+(batSel?36:20)}" text-anchor="middle" font-size="${w>60?20:16}">${icon}</text>`;
-        if(w>90)g+=`<text x="${x0+w/2}" y="${T+(batSel?54:38)}" text-anchor="middle" font-size="12" font-weight="600" fill="${col}">${label}</text>`;
+        g+=`<text x="${x0+w/2}" y="${T+20}" text-anchor="middle" font-size="${w>60?20:16}">${icon}</text>`;
+        if(w>90)g+=`<text x="${x0+w/2}" y="${T+38}" text-anchor="middle" font-size="12" font-weight="600" fill="${col}">${label}</text>`;
       });
     };
     zones(sel(evSel.pv),'var(--ev1)','🚗','① Priorité 1 : sur le PV');
@@ -763,7 +763,8 @@ function drawChart(date,cost,sun){
   });
   if(batSel){ // bande d'actions batterie en haut + courbe d'état de charge (0–100 % sur la hauteur)
     const bp=batSel.plan.filter(p=>p.date===dd),colA={charge:'var(--bCh)',attente:'var(--bWait)',maison:'var(--bHome)',reseau:'var(--bGrid)'};
-    bp.forEach(p=>{if(p.act)g+=`<rect x="${x(p.idx)+.4}" y="${T}" width="${bw*p.span-.8}" height="14" fill="${colA[p.act]}"><title>${hh(p.h+p.m/60)} : ${({charge:'charger',attente:'ne pas charger encore',maison:'décharger pour la maison',reseau:'décharger dans le réseau'})[p.act]}, ${Math.round(p.soc*100)} %</title></rect>`});
+    g+=`<text x="${L-4}" y="${T-BB+13}" text-anchor="end" font-size="14">🔋</text><rect x="${L}" y="${T-BB+2}" width="${iw}" height="14" fill="var(--line)" opacity=".35" rx="2"/>`;
+    bp.forEach(p=>{if(p.act)g+=`<rect x="${x(p.idx)+.4}" y="${T-BB+2}" width="${bw*p.span-.8}" height="14" fill="${colA[p.act]}" rx="2"><title>${hh(p.h+p.m/60)} : ${({charge:'charger',attente:'ne pas charger encore',maison:'décharger pour la maison',reseau:'décharger dans le réseau'})[p.act]}, ${Math.round(p.soc*100)} %</title></rect>`});
     if(bp.length){
       const ys=v=>T+ih*(1-v),pts=bp.map(p=>`${x(p.idx+p.span)} ${ys(p.soc)}`);
       const i0=batSel.plan.indexOf(bp[0]),s0=i0>0?batSel.plan[i0-1].soc:batSel.soc0;
