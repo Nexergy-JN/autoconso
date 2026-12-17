@@ -160,7 +160,7 @@ textarea{width:100%;min-height:70px;border:1px solid var(--line);border-radius:6
     <span><i style="background:var(--sun);border:1px solid var(--line)"></i>Heures de production PV (lever → coucher, estimées)</span>
     <span><i style="background:transparent;border-top:3px solid var(--pv);height:0;margin-top:6px"></i>Production PV estimée (kW, axe de droite)</span>
     <span id="legApp" style="display:none"><i style="background:var(--ev1);opacity:.25"></i>zone claire = heures conseillées · <i style="background:var(--card);border:2px solid var(--ink)"></i>🧺 🍽️ Meilleur départ du cycle</span>
-    <span id="legBat" style="display:none">🔋 <i style="background:var(--bCh)"></i>charger (solaire) · <i style="background:var(--bWait)"></i>ne pas charger · <i style="background:var(--bHome)"></i>décharger pour la maison · <i style="background:var(--bGrid)"></i>décharger dans le réseau · <i style="background:transparent;border-top:3px solid var(--bat);height:0;margin-top:6px"></i>état de charge (0–100 %) · <i style="background:transparent;border-top:2px solid var(--load);height:0;margin-top:6px"></i>consommation de la maison, profil type (kW, axe de droite)</span>
+    <span id="legBat" style="display:none"><i style="background:var(--bCh)"></i>charger (solaire) · <i style="background:var(--bWait)"></i>ne pas charger · <i style="background:var(--bHome)"></i>décharger pour la maison · <i style="background:var(--bGrid)"></i>décharger dans le réseau · <i style="background:transparent;border-top:3px solid var(--bat);height:0;margin-top:6px"></i>état de charge (0–100 %) · <i style="background:transparent;border-top:2px solid var(--load);height:0;margin-top:6px"></i>consommation de la maison, profil type (kW, axe de droite)</span>
     <span id="legEv"><i style="background:transparent;border:2px solid var(--ev1)"></i>① 🚗 Priorité 1 : recharge sur le PV</span> <span id="legEv2"><i style="background:transparent;border:2px solid var(--ev2)"></i>② 🌙 Priorité 2 : heures sans PV (réseau)</span>
   </div>
 </div>
@@ -436,6 +436,7 @@ function render(){
   appRes=appPlans(cost);
   batSel=batPlan(cost);
   $('legBat').style.display=batSel?'':'none';
+  if(!$('legBat').dataset.ico){$('legBat').insertAdjacentHTML('afterbegin',BAT_SVG);$('legBat').dataset.ico=1}
   {const two=evSel.pv.length>0;
    $('legEv').style.display=(evOn&&two)?'':'none';
    $('legEv2').style.display=(evOn&&evSel.nightAll.length)?'':'none';
@@ -529,6 +530,7 @@ function appPlan(k,cost,used){ // k = 'Wl' ou 'Lv' ; used = surplus déjà pris 
 }
 const BAT_ETA=0.95; // rendement charge et décharge (≈ 90 % aller-retour)
 const PROFIL=[.45,.4,.38,.38,.4,.5,.9,1.3,1,.85,.85,1.1,1.6,1.2,.85,.8,.9,1.2,1.7,1.9,1.6,1.35,1,.7]; // maison type, poids horaires (repas, soirée, nuit basse)
+const BAT_SVG='<svg width="22" height="12" viewBox="0 0 26 14" style="width:22px;height:12px;display:inline-block;vertical-align:-1px;margin-right:4px" aria-hidden="true"><rect x="1" y="1" width="21" height="12" rx="2" fill="#fff" stroke="#111" stroke-width="1.6"/><rect x="22.5" y="4.5" width="2.5" height="5" fill="#111"/><rect x="4" y="4" width="5" height="6" fill="#111"/><rect x="10.5" y="4" width="5" height="6" fill="#111"/></svg>'; // même icône que le bandeau du graphique
 function houseKw(date,mid,annual){ // consommation de la maison (kW) à l'heure mid du jour date : profil type + éclairage + saison
   const d=new Date(date+'T12:00:00Z'),doy=Math.floor((d-Date.UTC(d.getUTCFullYear(),0,0))/86400000);
   const saison=1+0.18*Math.cos(2*Math.PI*(doy-15)/365); // ≈ +18 % en janvier, −18 % en juillet
@@ -666,7 +668,7 @@ function advise(date,cost,sun,sunSlots,sellNow,neg,avgInj){
     if(B.reseau.length)L2.push(`<b>Décharger dans le réseau</b> (rachat le plus haut, environ ${f1(B.kwhRes)} kWh) : ${rangesDay(B.reseau)}.`);
     if(!L2.length)L2.push('Rien à faire : la batterie garde sa charge.');
     const g=B.gain>0.005?` Par rapport au fonctionnement automatique habituel (charger dès qu'il y a du surplus, décharger dès que la maison consomme), ce plan rapporte environ <b>${B.gain.toFixed(2).replace('.',',')} CHF</b> de plus sur la période.`:' Ici, le fonctionnement automatique habituel fait déjà aussi bien.';
-    A.push(['ok','🔋 Batterie',`État de charge ${pc(B.soc0)} maintenant, ${pc(B.socEnd)} à la fin de la période. `+L2.join(' ')+g+' Plan basé sur la prévision solaire et un profil de consommation type (plus la voiture et les machines activées) : à revoir si le temps change.']);
+    A.push(['ok',BAT_SVG+'Batterie',`État de charge ${pc(B.soc0)} maintenant, ${pc(B.socEnd)} à la fin de la période. `+L2.join(' ')+g+' Plan basé sur la prévision solaire et un profil de consommation type (plus la voiture et les machines activées) : à revoir si le temps change.']);
   }
   // 5. recharge réseau bon marché
   const cheap=slots.slice().sort((a,b)=>a.inj-b.inj)[0];
