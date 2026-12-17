@@ -137,9 +137,9 @@ textarea{width:100%;min-height:70px;border:1px solid var(--line);border-radius:6
       <label>État de charge actuel (%)<input id="pBatSoc" type="number" step="1" min="0" max="100" value="30"></label>
       <label>Réserve minimale (%)<input id="pBatMin" type="number" step="1" min="0" max="100" value="10"></label>
       <label>Consommation de la maison (kW, moyenne)<input id="pBatHouse" type="number" step="0.1" min="0" value="0.5"></label>
-      <label>Usure batterie (ct par kWh déchargé)<input id="pBatWear" type="number" step="0.5" min="0" value="3"></label>
+      <label>Usure (ct par kWh déchargé dans le réseau)<input id="pBatWear" type="number" step="0.5" min="0" value="3"></label>
     </div>
-    <p class="small">La batterie se charge uniquement avec le solaire, jamais depuis le réseau. Elle peut se décharger pour la maison ou dans le réseau. La page cherche, pour aujourd'hui et demain, quand la remplir (aux heures où le solaire injecté rapporte le moins) et quand la vider (aux heures où l'énergie vaut le plus), en comptant environ 10 % de pertes aller-retour et l'usure indiquée.</p>
+    <p class="small">La batterie se charge uniquement avec le solaire, jamais depuis le réseau. Elle peut se décharger pour la maison ou dans le réseau. La page cherche, pour aujourd'hui et demain, quand la remplir (aux heures où le solaire injecté rapporte le moins) et quand la vider (aux heures où l'énergie vaut le plus), en comptant environ 10 % de pertes aller-retour. L'usure n'est comptée que pour la décharge dans le réseau : elle évite de vider la batterie pour un petit gain.</p>
   </div>
   <div class="kpis" id="kpis"></div>
 </div>
@@ -540,8 +540,8 @@ function batPlan(cost){ // optimisation de la batterie (programmation dynamique)
     const load=house+g.q.reduce((a,s)=>a+(car[s.ts]||0),0)/n,prod=av('prod');
     return {s:{...g.q[0],inj:av('inj'),prod,isDay:g.q.some(s=>s.isDay)},parts:g.q,f,sur:Math.max(0,prod-load)*f,def:Math.max(0,load-prod)*f}});
   // valeur (ct) d'un pas de temps selon l'énergie chargée (c, kWh pris au solaire) et déchargée (d, kWh livrés)
-  const flow=(x,c,d)=>{const exp=x.sur-c,imp=x.def,use=Math.min(d,imp),out=d-use;return (exp+out)*x.s.inj-(imp-use)*cost-d/BAT_ETA*wear};
-  const endV=Math.max(0,cost*BAT_ETA-wear); // valeur d'1 kWh stocké restant à la fin : servira à la maison (valeur prudente)
+  const flow=(x,c,d)=>{const exp=x.sur-c,imp=x.def,use=Math.min(d,imp),out=d-use;return (exp+out)*x.s.inj-(imp-use)*cost-out/BAT_ETA*wear}; // usure comptée seulement sur ce qui part au réseau (l'autoconsommation est le rôle normal de la batterie)
+  const endV=cost*BAT_ETA; // valeur d'1 kWh stocké restant à la fin : servira à la maison (valeur prudente)
   const T=S.length,V=new Array(N+1),nx=[];
   for(let k=0;k<=N;k++)V[k]=k*e*endV;
   for(let t=T-1;t>=0;t--){
@@ -643,7 +643,7 @@ function advise(date,cost,sun,sunSlots,sellNow,neg,avgInj){
   if(batSel){
     const B=batSel,pc=v=>Math.round(v*100)+' %',L2=[];
     if(B.charge.length)L2.push(`<b>Charger sur le solaire :</b> ${rangesDay(B.charge)}.`);
-    if(B.attente.length)L2.push(`<b>Ne pas charger encore</b> (laisser partir le solaire sur le réseau, il rapporte plus que plus tard) : ${rangesDay(B.attente)}.`);
+    if(B.attente.length)L2.push(`<b>Ne pas charger</b> (le solaire injecté rapporte plus que de le stocker) : ${rangesDay(B.attente)}.`);
     if(B.maison.length)L2.push(`<b>Décharger pour la maison :</b> ${rangesDay(B.maison)}.`);
     if(B.reseau.length)L2.push(`<b>Décharger dans le réseau</b> (rachat le plus haut, environ ${f1(B.kwhRes)} kWh) : ${rangesDay(B.reseau)}.`);
     if(!L2.length)L2.push('Rien à faire : la batterie garde sa charge.');
