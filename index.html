@@ -763,8 +763,10 @@ function drawChart(date,cost,sun){
   });
   if(batSel){ // bande d'actions batterie en haut + courbe d'état de charge (0–100 % sur la hauteur)
     const bp=batSel.plan.filter(p=>p.date===dd),colA={charge:'var(--bCh)',attente:'var(--bWait)',maison:'var(--bHome)',reseau:'var(--bGrid)'};
-    g+=`<text x="${L-4}" y="${T-BB+13}" text-anchor="end" font-size="14">🔋</text><rect x="${L}" y="${T-BB+2}" width="${iw}" height="14" fill="var(--line)" opacity=".35" rx="2"/>`;
+    const by=T-BB+2,batIco=(ix,iy)=>`<g transform="translate(${ix} ${iy})"><rect x="0" y="0" width="22" height="12" rx="2" fill="#fff" stroke="#111" stroke-width="1.6"/><rect x="22.5" y="3.5" width="2.5" height="5" fill="#111"/><rect x="3" y="3" width="5" height="6" fill="#111"/><rect x="9.5" y="3" width="5" height="6" fill="#111"/></g>`; // icône batterie noir et blanc
+    g+=`<rect x="${L}" y="${by}" width="${iw}" height="14" fill="var(--line)" opacity=".35" rx="2"/>`;
     bp.forEach(p=>{if(p.act)g+=`<rect x="${x(p.idx)+.4}" y="${T-BB+2}" width="${bw*p.span-.8}" height="14" fill="${colA[p.act]}" rx="2"><title>${hh(p.h+p.m/60)} : ${({charge:'charger',attente:'ne pas charger encore',maison:'décharger pour la maison',reseau:'décharger dans le réseau'})[p.act]}, ${Math.round(p.soc*100)} %</title></rect>`});
+    g+=batIco(L+(bw*4-25)/2,by+1); // dans la première heure du bandeau
     if(bp.length){
       const ys=v=>T+ih*(1-v),pts=bp.map(p=>`${x(p.idx+p.span)} ${ys(p.soc)}`);
       const i0=batSel.plan.indexOf(bp[0]),s0=i0>0?batSel.plan[i0-1].soc:batSel.soc0;
