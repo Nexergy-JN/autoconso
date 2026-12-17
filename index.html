@@ -7,11 +7,14 @@
 <style>
 :root{
   --bg:#f6f7f9;--card:#fff;--ink:#1c2430;--mut:#64707f;--line:#dde2e8;
-  --pv:#7a4fd1;--sell:#e08a00;--keep:#1f6fb2;--neg:#b3261e;--ok:#2a8a4a;--sun:#fff3c4;
+  --pv:#6b3fd4;--sell:#e08a00;--keep:#1f6fb2;--neg:#b3261e;--ok:#2a8a4a;--bat:#00695c;--sun:#fff8dc;
+  /* graphique : surfaces pastel, une couleur par signification */
+  --bKeep:#a9cbea;--bSell:#f6cf96;--bNeg:#f1a7a3;--ev1:#2e7d32;--ev2:#455a64;--bCh:#26a69a;--bWait:#b0bec5;--bHome:#d81b60;--bGrid:#795548;--load:#827717;
 }
 @media (prefers-color-scheme:dark){
   :root{--bg:#12161c;--card:#1b222b;--ink:#e8edf3;--mut:#9aa7b6;--line:#2c3541;
-  --pv:#b79cf2;--sell:#f2a93b;--keep:#5aa6e8;--neg:#ff7b72;--ok:#5fcf85;--sun:#3a3416}
+  --pv:#c3a6ff;--sell:#f2a93b;--keep:#5aa6e8;--neg:#ff7b72;--ok:#5fcf85;--bat:#4dd0c4;--sun:#2e2a17;
+  --bKeep:#3d6a94;--bSell:#9a7233;--bNeg:#9a4a46;--ev1:#66bb6a;--ev2:#90a4ae;--bCh:#4db6ac;--bWait:#607d8b;--bHome:#f06292;--bGrid:#bcaaa4;--load:#d4e157}
 }
 *{box-sizing:border-box}
 body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
@@ -84,7 +87,7 @@ textarea{width:100%;min-height:70px;border:1px solid var(--line);border-radius:6
     <span class="status" id="status">…</span>
   </div>
   <div class="tabs">
-    <button id="bPv">☀️ Mon PV</button><button id="bCar">🚗 Ma voiture</button><button id="bWl">🧺 Lave-linge</button><button id="bLv">🍽️ Lave-vaisselle</button>
+    <button id="bPv">☀️ Mon PV</button><button id="bCar">🚗 Ma voiture</button><button id="bWl">🧺 Lave-linge</button><button id="bLv">🍽️ Lave-vaisselle</button><button id="bBat">🔋 Ma batterie</button>
   </div>
   <div class="panel" id="panPv" hidden>
     <strong>☀️ Mon installation photovoltaïque</strong>
@@ -128,6 +131,19 @@ textarea{width:100%;min-height:70px;border:1px solid var(--line);border-radius:6
     </div>
     <p class="small">Valeurs moyennes à adapter à votre appareil (programme éco). La page cherche l'heure de départ la moins chère, en tenant compte du surplus solaire restant après la voiture.</p>
   </div>
+  <div class="panel" id="panBat" hidden>
+    <strong>🔋 Ma batterie</strong>
+    <div class="params">
+      <label hidden>Afficher le conseil<select id="pBatOn"><option value="1">Oui</option><option value="0" selected>Non</option></select></label>
+      <label>Capacité utile (kWh)<input id="pBatKwh" type="number" step="0.5" min="0" value="10"></label>
+      <label>Puissance max. charge/décharge (kW)<input id="pBatKw" type="number" step="0.1" min="0" value="5"></label>
+      <label>État de charge actuel (%)<input id="pBatSoc" type="number" step="1" min="0" max="100" value="30"></label>
+      <label>Réserve minimale (%)<input id="pBatMin" type="number" step="1" min="0" max="100" value="10"></label>
+      <label>Consommation de la maison (kWh par an, sans voiture)<input id="pBatHouse" type="number" step="100" min="0" value="4500"></label>
+      <label>Coût du cycle (ct/kWh)<input id="pBatWear" type="number" step="0.5" min="0" value="3"></label>
+    </div>
+    <p class="small">La batterie se charge uniquement avec le solaire, jamais depuis le réseau. Elle peut se décharger pour la maison ou dans le réseau. La page cherche, pour aujourd'hui et demain, quand la remplir (aux heures où le solaire injecté rapporte le moins) et quand la vider (aux heures où l'énergie vaut le plus), en comptant environ 10 % de pertes aller-retour. La consommation de la maison suit un profil type : faible la nuit, plus haute aux repas et le soir, éclairage selon la saison et l'heure du coucher du soleil, plus en hiver qu'en été. La voiture, le lave-linge et le lave-vaisselle activés s'y ajoutent aux heures conseillées. Le coût du cycle n'est compté que pour la décharge dans le réseau : la batterie ne s'y vide que si le prix de rachat dépasse d'au moins ce montant ce que l'énergie vaudrait gardée pour la maison.</p>
+  </div>
   <div class="kpis" id="kpis"></div>
 </div>
 
@@ -138,13 +154,14 @@ textarea{width:100%;min-height:70px;border:1px solid var(--line);border-radius:6
   <div class="wrap"><div id="chart"></div><div id="tip"></div></div>
   <div class="strip" id="strip" aria-hidden="true"></div>
   <div class="legend">
-    <span><i style="background:var(--sell)"></i>Injecter rapporte plus que d'autoconsommer</span>
-    <span><i style="background:var(--keep)"></i>Autoconsommer vaut mieux</span>
-    <span><i style="background:var(--neg)"></i>Prix spot négatif : ne pas injecter</span>
+    <span><i style="background:var(--bSell)"></i>Injecter rapporte plus que d'autoconsommer</span>
+    <span><i style="background:var(--bKeep)"></i>Autoconsommer vaut mieux</span>
+    <span><i style="background:var(--bNeg)"></i>Prix spot négatif : ne pas injecter</span>
     <span><i style="background:var(--sun);border:1px solid var(--line)"></i>Heures de production PV (lever → coucher, estimées)</span>
-    <span><i style="background:var(--pv)"></i>Production PV estimée (kW, axe de droite)</span>
-    <span id="legApp" style="display:none"><i style="background:var(--keep);opacity:.3"></i>zone claire = heures conseillées · <i style="background:var(--card);border:2px solid var(--ink)"></i>🧺 🍽️ Meilleur départ du cycle</span>
-    <span id="legEv"><i style="background:transparent;border:2px solid var(--ok)"></i>① 🚗 Priorité 1 : recharge sur le PV</span> <span id="legEv2"><i style="background:transparent;border:2px solid var(--keep)"></i>② 🌙 Priorité 2 : heures sans PV (réseau)</span>
+    <span><i style="background:transparent;border-top:3px solid var(--pv);height:0;margin-top:6px"></i>Production PV estimée (kW, axe de droite)</span>
+    <span id="legApp" style="display:none"><i style="background:var(--ev1);opacity:.25"></i>zone claire = heures conseillées · <i style="background:var(--card);border:2px solid var(--ink)"></i>🧺 🍽️ Meilleur départ du cycle</span>
+    <span id="legBat" style="display:none"><i style="background:var(--bCh)"></i>charger (solaire) · <i style="background:var(--bWait)"></i>ne pas charger · <i style="background:var(--bHome)"></i>décharger pour la maison · <i style="background:var(--bGrid)"></i>décharger dans le réseau · <i style="background:transparent;border-top:3px solid var(--bat);height:0;margin-top:6px"></i>état de charge (0–100 %) · <i style="background:transparent;border-top:2px solid var(--load);height:0;margin-top:6px"></i>consommation de la maison, profil type (kW, axe de droite)</span>
+    <span id="legEv"><i style="background:transparent;border:2px solid var(--ev1)"></i>① 🚗 Priorité 1 : recharge sur le PV</span> <span id="legEv2"><i style="background:transparent;border:2px solid var(--ev2)"></i>② 🌙 Priorité 2 : heures sans PV (réseau)</span>
   </div>
 </div>
 
@@ -164,11 +181,11 @@ textarea{width:100%;min-height:70px;border:1px solid var(--line);border-radius:6
 <script>
 const TZ='Europe/Zurich';
 const $=id=>document.getElementById(id);
-const P={grd:'pGrd',buy:'pBuy',goW:'pGoW',goS:'pGoS',fx:'pFx',WlOn:'pWlOn',WlKwh:'pWlKwh',WlH:'pWlH',WlDay:'pWlDay',LvOn:'pLvOn',LvKwh:'pLvKwh',LvH:'pLvH',LvDay:'pLvDay',evOn:'pEvOn',evKwh:'pEvKwh',evKw:'pEvKw',evDay:'pEvDay',evTime:'pEvTime',kwc:'pKwc',orient:'pOrient',tilt:'pTilt',pr:'pPr',wx:'pWx'};
+const P={grd:'pGrd',buy:'pBuy',goW:'pGoW',goS:'pGoS',fx:'pFx',WlOn:'pWlOn',WlKwh:'pWlKwh',WlH:'pWlH',WlDay:'pWlDay',LvOn:'pLvOn',LvKwh:'pLvKwh',LvH:'pLvH',LvDay:'pLvDay',evOn:'pEvOn',evKwh:'pEvKwh',evKw:'pEvKw',evDay:'pEvDay',evTime:'pEvTime',kwc:'pKwc',orient:'pOrient',tilt:'pTilt',pr:'pPr',wx:'pWx',batOn:'pBatOn',batKwh:'pBatKwh',batKw:'pBatKw',batSoc:'pBatSoc',batMin:'pBatMin',batHouse:'pBatHouse',batWear:'pBatWear'};
 const EMBED=null; /*DATA*/
 // Fichiers data/ toujours lus sur GitHub Pages (mis à jour chaque jour), même si la page est copiée ailleurs (ex. nexergy.ch)
 const DATA_BASE=location.hostname.endsWith('github.io')?'':'https://nexergy-jn.github.io/autoconso/';
-let appRes={}, raw=null, demo=false, view='today', res='60', slots=[], allSlots=[], evOn=true, evSel={pv:[],night:[],nightAll:[]};
+let appRes={}, raw=null, demo=false, view='today', res='60', slots=[], allSlots=[], evOn=true, evSel={pv:[],night:[],nightAll:[]}, batSel=null;
 
 /* ---------- GRD ---------- */
 let TAR=null,TARALL=null,TARREMOTE=null;
@@ -417,13 +434,16 @@ function render(){
 
   evSel=evPlan(cost);
   appRes=appPlans(cost);
+  batSel=batPlan(cost);
+  $('legBat').style.display=batSel?'':'none';
+  if(!$('legBat').dataset.ico){$('legBat').insertAdjacentHTML('afterbegin',BAT_SVG);$('legBat').dataset.ico=1}
   {const two=evSel.pv.length>0;
    $('legEv').style.display=(evOn&&two)?'':'none';
    $('legEv2').style.display=(evOn&&evSel.nightAll.length)?'':'none';
    $('legApp').style.display=(['Wl','Lv'].some(k=>{const A2=appRes[k];return A2.best&&A2.best.w[0].date===date}))?'':'none';
-   $('legEv2').innerHTML=`<i style="background:transparent;border:2px solid var(--keep)"></i>${two?'② ':'① '}🌙 Priorité ${two?'2':'1'} : heures sans PV (réseau)`;}
+   $('legEv2').innerHTML=`<i style="background:transparent;border:2px solid var(--ev2)"></i>${two?'② ':'① '}🌙 Priorité ${two?'2':'1'} : heures sans PV (réseau)`;}
   drawChart(date,cost,sun);
-  $('strip').innerHTML=slots.map(s=>`<div style="flex:${s.span};background:${s.spot<0?'var(--neg)':s.inj>cost?'var(--sell)':'var(--keep)'};opacity:${inSun(s)?1:.35}"></div>`).join('');
+  $('strip').innerHTML=slots.map(s=>`<div style="flex:${s.span};background:${s.spot<0?'var(--bNeg)':s.inj>cost?'var(--bSell)':'var(--bKeep)'};opacity:${inSun(s)?1:.45}"></div>`).join('');
   advise(date,cost,sun,sunSlots,sellNow,neg,avgInj);
 }
 
@@ -508,6 +528,73 @@ function appPlan(k,cost,used){ // k = 'Wl' ou 'Lv' ; used = surplus déjà pris 
   R.mnInj=L.filter(s=>s.isDay).reduce((m,s)=>Math.min(m,s.inj),Infinity);
   return R;
 }
+const BAT_ETA=0.95; // rendement charge et décharge (≈ 90 % aller-retour)
+const PROFIL=[.45,.4,.38,.38,.4,.5,.9,1.3,1,.85,.85,1.1,1.6,1.2,.85,.8,.9,1.2,1.7,1.9,1.6,1.35,1,.7]; // maison type, poids horaires (repas, soirée, nuit basse)
+const BAT_SVG='<svg width="22" height="12" viewBox="0 0 26 14" style="width:22px;height:12px;display:inline-block;vertical-align:-1px;margin-right:4px" aria-hidden="true"><rect x="1" y="1" width="21" height="12" rx="2" fill="#fff" stroke="#111" stroke-width="1.6"/><rect x="22.5" y="4.5" width="2.5" height="5" fill="#111"/><rect x="4" y="4" width="5" height="6" fill="#111"/><rect x="10.5" y="4" width="5" height="6" fill="#111"/></svg>'; // même icône que le bandeau du graphique
+function houseKw(date,mid,annual){ // consommation de la maison (kW) à l'heure mid du jour date : profil type + éclairage + saison
+  const d=new Date(date+'T12:00:00Z'),doy=Math.floor((d-Date.UTC(d.getUTCFullYear(),0,0))/86400000);
+  const saison=1+0.18*Math.cos(2*Math.PI*(doy-15)/365); // ≈ +18 % en janvier, −18 % en juillet
+  const sw=sunWindow(date),light=h=>((h>=sw.set&&h<23)||(h>=6&&h<sw.rise))?0.45:0; // éclairage après le coucher et avant le lever (heures d'éveil)
+  let tot=0;for(let h=0;h<24;h++)tot+=PROFIL[h]+light(h+.5);
+  const h=Math.min(23,Math.floor(mid));
+  return annual/365*saison*(PROFIL[h]+light(mid))/tot;
+}
+function extraKw(){ // consommations pilotées ajoutées à la maison (kW par pas de temps) : voiture (PV et réseau), lave-linge, lave-vaisselle
+  const o={},add=(ts,kw)=>{o[ts]=(o[ts]||0)+kw};
+  if(evOn&&evSel){Object.entries(evSel.carPw||{}).forEach(([t,kw])=>add(t,kw));(evSel.night||[]).forEach(s=>add(s.ts,evSel.evKw))}
+  ['Wl','Lv'].forEach(k=>{const A=appRes&&appRes[k];if(A&&A.on&&A.best)A.best.w.forEach(s=>add(s.ts,A.P))});
+  return o;
+}
+function batPlan(cost){ // optimisation de la batterie (programmation dynamique) : charge solaire seule, décharge maison ou réseau
+  if($(P.batOn).value!=='1'||!allSlots.length)return null;
+  const cap=num('batKwh'),pw=num('batKw'),annual=Math.max(0,num('batHouse')),wear=Math.max(0,num('batWear'));
+  if(!(cap>0&&pw>0))return null;
+  const N=50,e=cap/N,clamp=v=>Math.min(1,Math.max(0,(v||0)/100));
+  const kMin=Math.ceil(clamp(num('batMin'))*N-1e-9),k0=Math.max(kMin,Math.round(clamp(num('batSoc'))*N));
+  const np=nowP(),nowKey=np.h+np.m/60,q=1; // plan calculé heure par heure (plus lisible), même en affichage 15 min
+  const L0=allSlots.filter(s=>s.dayIdx*24+s.h+s.m/60+s.span*.25>nowKey+1e-6);
+  if(!L0.length)return null;
+  const extra=extraKw(),G=[];
+  L0.forEach(s=>{const g=G[G.length-1];if(g&&g.dayIdx===s.dayIdx&&g.h===s.h)g.q.push(s);else G.push({dayIdx:s.dayIdx,h:s.h,q:[s]})});
+  const S=G.map(g=>{const n=g.q.length,f=g.q.reduce((a,s)=>a+s.span*.25,0),av=k=>g.q.reduce((a,s)=>a+s[k],0)/n;
+    const house=g.q.reduce((a,s)=>a+houseKw(s.date,s.h+s.m/60+s.span*.125,annual),0)/n,load=house+g.q.reduce((a,s)=>a+(extra[s.ts]||0),0)/n,prod=av('prod');
+    return {s:{...g.q[0],inj:av('inj'),prod,isDay:g.q.some(s=>s.isDay)},parts:g.q,f,load,house,sur:Math.max(0,prod-load)*f,def:Math.max(0,load-prod)*f}});
+  // valeur (ct) d'un pas de temps selon l'énergie chargée (c, kWh pris au solaire) et déchargée (d, kWh livrés)
+  const flow=(x,c,d)=>{const exp=x.sur-c,imp=x.def,use=Math.min(d,imp),out=d-use;return (exp+out)*x.s.inj-(imp-use)*cost-out/BAT_ETA*wear}; // usure comptée seulement sur ce qui part au réseau (l'autoconsommation est le rôle normal de la batterie)
+  const endV=cost*BAT_ETA; // valeur d'1 kWh stocké restant à la fin : servira à la maison (valeur prudente)
+  const T=S.length,V=new Array(N+1),nx=[];
+  for(let k=0;k<=N;k++)V[k]=k*e*endV;
+  for(let t=T-1;t>=0;t--){
+    const x=S[t],cMax=Math.min(pw*x.f,x.sur),dMax=pw*x.f,nv=new Array(N+1).fill(-Infinity),ch=new Array(N+1);
+    const auto=k=>cMax>1e-9?Math.min(N,k+Math.floor(cMax*BAT_ETA/e+1e-9)):Math.max(kMin,k-Math.floor(Math.min(dMax,x.def)/BAT_ETA/e+1e-9)); // à égalité : comportement automatique habituel
+    for(let k=kMin;k<=N;k++){
+      for(let j=kMin;j<=N;j++){
+        let c=0,d=0;
+        if(j>k){c=(j-k)*e/BAT_ETA;if(c>cMax+1e-9)continue}
+        else if(j<k){d=(k-j)*e*BAT_ETA;if(d>dMax+1e-9)continue}
+        const v=flow(x,c,d)+V[j];
+        if(v>nv[k]+1e-3||(Math.abs(v-nv[k])<=1e-3&&Math.abs(j-auto(k))<Math.abs(ch[k]-auto(k)))){nv[k]=v;ch[k]=j}
+      }
+    }
+    for(let k=0;k<kMin;k++){nv[k]=nv[kMin];ch[k]=ch[kMin]}
+    nx[t]=ch;for(let k=0;k<=N;k++)V[k]=nv[k];
+  }
+  const plan=[];let k=k0,opt=0;
+  S.forEach((x,t)=>{
+    const j=nx[t][k],c=j>k?(j-k)*e/BAT_ETA:0,d=j<k?(k-j)*e*BAT_ETA:0;
+    const out=Math.max(0,d-x.def),act=c>1e-6?'charge':d>1e-6?(out>e?'reseau':'maison'):(x.sur>0.05&&k<N?'attente':'');
+    opt+=flow(x,c,d);const kp=k;k=j;
+    x.parts.forEach((p,i)=>plan.push({...p,act,soc:(kp+(j-kp)*(i+1)/x.parts.length)/N,out:out/x.parts.length,load:x.load,house:x.house}));
+  });
+  opt+=k*e*endV;
+  // fonctionnement automatique habituel : charge tout le surplus, décharge pour couvrir la maison
+  let kb=k0*e,base=0;
+  S.forEach(x=>{const c=Math.min(pw*x.f,x.sur,(cap-kb)/BAT_ETA),d=Math.min(pw*x.f,x.def,Math.max(0,kb-kMin*e)*BAT_ETA);kb+=c*BAT_ETA-d/BAT_ETA;base+=flow(x,c,d)});
+  base+=kb*endV;
+  const by=a=>plan.filter(p=>p.act===a);
+  return {plan,cap,gain:(opt-base)/100,charge:by('charge'),attente:by('attente'),maison:by('maison'),reseau:by('reseau'),soc0:k0/N,socEnd:k/N,
+    kwhRes:by('reseau').reduce((a,p)=>a+p.out,0)};
+}
 function appPlans(cost){const used={},o={};['Wl','Lv'].forEach(k=>{o[k]=appPlan(k,cost,used)});return o}
 function rangesDay(list){const o=[];[0,1].forEach(d=>{const l=list.filter(s=>s.dayIdx===d);if(l.length)o.push(`${d?'demain':"aujourd'hui"} ${ranges(l).join(', ')}`)});return o.join(' ; ')}
 function ranges(list){ // fusionne les quarts d'heure contigus
@@ -572,6 +659,17 @@ function advise(date,cost,sun,sunSlots,sellNow,neg,avgInj){
       A.push([pct>=50?'ok':'',title,`Lancez le cycle ${dl} à <b>${t0}</b> (fin vers ${t1}) : environ <b>${pct} %</b> de l'énergie vient de votre PV. Coût estimé ${Ap.best.c.toFixed(2).replace('.',',')} CHF au lieu de ${Ap.grid.toFixed(2).replace('.',',')} CHF au réseau, soit <b>${gain.toFixed(2).replace('.',',')} CHF</b> d'économie. Puissance moyenne supposée : ${f1(Ap.P)} kW.`]);
     }
   });
+  // 4d. batterie
+  if(batSel){
+    const B=batSel,pc=v=>Math.round(v*100)+' %',L2=[];
+    if(B.charge.length)L2.push(`<b>Charger sur le solaire :</b> ${rangesDay(B.charge)}.`);
+    if(B.attente.length)L2.push(`<b>Ne pas charger</b> (le solaire injecté rapporte plus que de le stocker) : ${rangesDay(B.attente)}.`);
+    if(B.maison.length)L2.push(`<b>Décharger pour la maison :</b> ${rangesDay(B.maison)}.`);
+    if(B.reseau.length)L2.push(`<b>Décharger dans le réseau</b> (rachat le plus haut, environ ${f1(B.kwhRes)} kWh) : ${rangesDay(B.reseau)}.`);
+    if(!L2.length)L2.push('Rien à faire : la batterie garde sa charge.');
+    const g=B.gain>0.005?` Par rapport au fonctionnement automatique habituel (charger dès qu'il y a du surplus, décharger dès que la maison consomme), ce plan rapporte environ <b>${B.gain.toFixed(2).replace('.',',')} CHF</b> de plus sur la période.`:' Ici, le fonctionnement automatique habituel fait déjà aussi bien.';
+    A.push(['ok',BAT_SVG+'Batterie',`État de charge ${pc(B.soc0)} maintenant, ${pc(B.socEnd)} à la fin de la période. `+L2.join(' ')+g+' Plan basé sur la prévision solaire et un profil de consommation type (plus la voiture et les machines activées) : à revoir si le temps change.']);
+  }
   // 5. recharge réseau bon marché
   const cheap=slots.slice().sort((a,b)=>a.inj-b.inj)[0];
   const exp=slots.slice().sort((a,b)=>b.inj-a.inj)[0];
@@ -592,7 +690,7 @@ function monoPath(p){ // interpolation cubique monotone (pas de dépassement)
   return d;
 }
 function drawChart(date,cost,sun){
-  const W=900,H=330,L=44,R=40,T=14,B=30,iw=W-L-R,ih=H-T-B;
+  const BB=batSel?22:0,W=900,H=330+BB,L=44,R=40,T=14+BB,B=30,iw=W-L-R,ih=H-T-B; // BB : place réservée au bandeau batterie, au-dessus de la zone du graphique
   const vals=slots.map(s=>s.inj).concat([cost,0]);
   let lo=Math.min(...vals),hi=Math.max(...vals);
   lo=Math.floor(Math.min(lo,0)/5)*5;hi=Math.ceil((hi+1)/5)*5;
@@ -617,8 +715,8 @@ function drawChart(date,cost,sun){
         if(w>90)g+=`<text x="${x0+w/2}" y="${T+38}" text-anchor="middle" font-size="12" font-weight="600" fill="${col}">${label}</text>`;
       });
     };
-    zones(sel(evSel.pv),'var(--ok)','🚗','① Priorité 1 : sur le PV');
-    zones(sel(evSel.nightAll),'var(--keep)','🌙',evSel.pv.length?'② Priorité 2 : hors PV':'① Priorité 1 : hors PV');
+    zones(sel(evSel.pv),'var(--ev1)','🚗','① Priorité 1 : sur le PV');
+    zones(sel(evSel.nightAll),'var(--ev2)','🌙',evSel.pv.length?'② Priorité 2 : hors PV':'① Priorité 1 : hors PV');
     if(evSel.reason!=='passe'&&evSel.hrs>0){
       const vd=view==='today'?0:1,np2=nowP(),nk=np2.h+np2.m/60;
       let sk=evSel.late?nk:evSel.startKey;
@@ -637,14 +735,14 @@ function drawChart(date,cost,sun){
     if(!Ap||!Ap.best||Ap.best.w[0].date!==slots[0].date)return;
     const horsPV=Ap.grid-Ap.best.c<0.005;
     const list=horsPV?Ap.free.filter(s=>s.date===slots[0].date):Ap.best.w;
-    const col=horsPV?'var(--keep)':'var(--ok)';
+    const col=horsPV?'var(--ev2)':'var(--ev1)';
     let grp=[],cur=null;
     list.forEach(s=>{if(cur&&s.idx===cur.end){cur.end=s.idx+s.span}else{cur={start:s.idx,end:s.idx+s.span};grp.push(cur)}});
     grp.forEach(r=>{g+=`<rect x="${x(r.start)}" y="${T}" width="${(r.end-r.start)*bw}" height="${ih}" fill="${col}" fill-opacity=".10" rx="3"/>`});
   });
   // barres
   slots.forEach(s=>{
-    const col=s.spot<0?'var(--neg)':s.inj>cost?'var(--sell)':'var(--keep)';
+    const col=s.spot<0?'var(--bNeg)':s.inj>cost?'var(--bSell)':'var(--bKeep)';
     const y0=y(0),y1=y(s.inj);
     g+=`<rect data-i="${s.idx}" x="${x(s.idx)+.4}" y="${Math.min(y0,y1)}" width="${bw*s.span-.8}" height="${Math.max(1,Math.abs(y0-y1))}" fill="${col}"/>`;
   });
@@ -655,7 +753,7 @@ function drawChart(date,cost,sun){
     const pts=slots.map(s=>[x(s.idx+s.span/2),y2(Math.max(0,s.prod))]);
     pts.unshift([L,pts[0][1]]);pts.push([W-R,pts[pts.length-1][1]]);
     const d=monoPath(pts);
-    g+=`<path d="${d} L${W-R} ${y2(0)} L${L} ${y2(0)} Z" fill="var(--pv)" fill-opacity=".10"/><path d="${d}" fill="none" stroke="var(--pv)" stroke-width="2.4" stroke-linejoin="round"/>`;
+    g+=`<path d="${d} L${W-R} ${y2(0)} L${L} ${y2(0)} Z" fill="var(--pv)" fill-opacity=".07"/><path d="${d}" fill="none" stroke="var(--card)" stroke-width="6" stroke-linejoin="round" opacity=".9"/><path d="${d}" fill="none" stroke="var(--pv)" stroke-width="3" stroke-linejoin="round"/>`;
     for(let v=0;v<=ym;v+=ym>6?Math.ceil(ym/4):1)g+=`<text x="${W-R+5}" y="${y2(v)+4}" font-size="11" fill="var(--pv)">${v}</text>`;
     g+=`<text x="${W-R+5}" y="10" font-size="11" fill="var(--pv)">kW</text>`;
   }
@@ -665,6 +763,21 @@ function drawChart(date,cost,sun){
     const w=Ap.best.w,x0=x(w[0].idx),ww=(w[w.length-1].idx+w[0].span-w[0].idx)*bw;
     late+=`<rect x="${x0}" y="${T+ih-34-ai*34}" width="${ww}" height="28" rx="5" fill="var(--card)" fill-opacity=".75" stroke="var(--ink)" stroke-width="2"/><text x="${x0+ww/2}" y="${T+ih-14-ai*34}" text-anchor="middle" font-size="18">${ic}</text>`;
   });
+  if(batSel){ // bande d'actions batterie en haut + courbe d'état de charge (0–100 % sur la hauteur)
+    const bp=batSel.plan.filter(p=>p.date===dd),colA={charge:'var(--bCh)',attente:'var(--bWait)',maison:'var(--bHome)',reseau:'var(--bGrid)'};
+    const by=T-BB+2,batIco=(ix,iy)=>`<g transform="translate(${ix} ${iy})"><rect x="0" y="0" width="22" height="12" rx="2" fill="#fff" stroke="#111" stroke-width="1.6"/><rect x="22.5" y="3.5" width="2.5" height="5" fill="#111"/><rect x="3" y="3" width="5" height="6" fill="#111"/><rect x="9.5" y="3" width="5" height="6" fill="#111"/></g>`; // icône batterie noir et blanc
+    g+=`<rect x="${L}" y="${by}" width="${iw}" height="14" fill="var(--line)" opacity=".35" rx="2"/>`;
+    bp.forEach(p=>{if(p.act)g+=`<rect x="${x(p.idx)+.4}" y="${T-BB+2}" width="${bw*p.span-.8}" height="14" fill="${colA[p.act]}" rx="2"><title>${hh(p.h+p.m/60)} : ${({charge:'charger',attente:'ne pas charger encore',maison:'décharger pour la maison',reseau:'décharger dans le réseau'})[p.act]}, ${Math.round(p.soc*100)} %</title></rect>`});
+    g+=batIco(L+(bw*4-25)/2,by+1); // dans la première heure du bandeau
+    if(bp.length){
+      const ys=v=>T+ih*(1-v),pts=bp.map(p=>`${x(p.idx+p.span)} ${ys(p.soc)}`);
+      const i0=batSel.plan.indexOf(bp[0]),s0=i0>0?batSel.plan[i0-1].soc:batSel.soc0;
+      g+=`<path d="M${x(bp[0].idx)} ${ys(s0)} L${pts.join(' L')}" fill="none" stroke="var(--card)" stroke-width="7" stroke-linejoin="round" opacity=".9"/><path d="M${x(bp[0].idx)} ${ys(s0)} L${pts.join(' L')}" fill="none" stroke="var(--bat)" stroke-width="3" stroke-linejoin="round"/>`;
+      const ym2=Math.max(1,Math.ceil(Math.max(0,...slots.map(s=>s.prod)))),yl=v=>T+ih*(1-Math.min(v,ym2)/ym2); // même échelle que la production PV
+      g+=`<path d="M${bp.map(p=>`${x(p.idx)} ${yl(p.house)} L${x(p.idx+p.span)} ${yl(p.house)}`).join(' L')}" fill="none" stroke="var(--card)" stroke-width="5" opacity=".9"/><path d="M${bp.map(p=>`${x(p.idx)} ${yl(p.house)} L${x(p.idx+p.span)} ${yl(p.house)}`).join(' L')}" fill="none" stroke="var(--load)" stroke-width="2.2"/>`;
+      g+=`<text x="${x(bp[0].idx)+4}" y="${ys(s0)-6}" font-size="12" font-weight="700" fill="var(--bat)" stroke="var(--card)" stroke-width="3" paint-order="stroke">🔋 ${Math.round(s0*100)} %</text>`;
+    }
+  }
   g+=late;
   // ligne tarif d'achat
   g+=`<line x1="${L}" x2="${W-R}" y1="${y(cost)}" y2="${y(cost)}" stroke="var(--ink)" stroke-width="2" stroke-dasharray="6 4"/>
@@ -676,7 +789,8 @@ function drawChart(date,cost,sun){
     r.addEventListener('mousemove',e=>{
       const s=slots.find(z=>z.idx==r.dataset.i);const b=wrap.getBoundingClientRect();
       tip.style.display='block';tip.style.left=(e.clientX-b.left+10)+'px';tip.style.top=(e.clientY-b.top-34)+'px';
-      tip.innerHTML=`${hh(s.h+s.m/60)}${s.span>1?'–'+hh(s.h+1):''} · injection ${f2(s.inj)} ct (spot ${f2(s.spot)} + GO ${f2(s.go)}) · PV ${f1(s.prod)} kW`;
+      const bpi=batSel&&batSel.plan.find(p=>p.ts===s.ts);
+      tip.innerHTML=`${hh(s.h+s.m/60)}${s.span>1?'–'+hh(s.h+1):''} · injection ${f2(s.inj)} ct (spot ${f2(s.spot)} + GO ${f2(s.go)}) · PV ${f1(s.prod)} kW`+(bpi?` · 🔋 ${Math.round(bpi.soc*100)} %${bpi.act?' ('+({charge:'charger',attente:'ne pas charger',maison:'décharger maison',reseau:'décharger réseau'})[bpi.act]+')':''}`:'');
     });
     r.addEventListener('mouseleave',()=>tip.style.display='none');
   });
@@ -686,8 +800,8 @@ function drawChart(date,cost,sun){
 $('bToday').onclick=()=>{view='today';render()};
 $('bTomorrow').onclick=()=>{view='tomorrow';render()};
 $('bReload').onclick=fetchData;
-const PANELS={panPv:'bPv',panCar:'bCar',panWl:'bWl',panLv:'bLv'};
-const ACT={bCar:['panCar','evOn','🚗 Ma voiture'],bWl:['panWl','WlOn','🧺 Lave-linge'],bLv:['panLv','LvOn','🍽️ Lave-vaisselle']};
+const PANELS={panPv:'bPv',panCar:'bCar',panWl:'bWl',panLv:'bLv',panBat:'bBat'};
+const ACT={bCar:['panCar','evOn','🚗 Ma voiture'],bWl:['panWl','WlOn','🧺 Lave-linge'],bLv:['panLv','LvOn','🍽️ Lave-vaisselle'],bBat:['panBat','batOn','🔋 Ma batterie']};
 function openOnly(id){for(const k in PANELS)$(k).hidden=(k!==id)}
 function updBtns(){
   $('bPv').classList.toggle('on',!$('panPv').hidden);
@@ -708,7 +822,7 @@ $('bQ').onclick=()=>setRes('15');$('bH').onclick=()=>setRes('60');
 Object.values(P).forEach(id=>$(id).addEventListener('input',()=>{if(id==='pGrd')applyGrd();saveParams();render()}));
 loadParams();
 initFx();initGrd();applyGrd();loadTarifs();
-['pEvOn','pWlOn','pLvOn'].forEach(i=>$(i).value='0');
+['pEvOn','pWlOn','pLvOn','pBatOn'].forEach(i=>$(i).value='0');
 $('bH').classList.add('on');
 
 /* ---------- jours passés : navigation libre dans les prix historiques ---------- */
