@@ -7,11 +7,14 @@
 <style>
 :root{
   --bg:#f6f7f9;--card:#fff;--ink:#1c2430;--mut:#64707f;--line:#dde2e8;
-  --pv:#7a4fd1;--sell:#e08a00;--keep:#1f6fb2;--neg:#b3261e;--ok:#2a8a4a;--bat:#0e8c8c;--sun:#fff3c4;
+  --pv:#6b3fd4;--sell:#e08a00;--keep:#1f6fb2;--neg:#b3261e;--ok:#2a8a4a;--bat:#00695c;--sun:#fff8dc;
+  /* graphique : surfaces pastel, une couleur par signification */
+  --bKeep:#a9cbea;--bSell:#f6cf96;--bNeg:#f1a7a3;--ev1:#2e7d32;--ev2:#455a64;--bCh:#26a69a;--bWait:#b0bec5;--bHome:#d81b60;--bGrid:#795548;--load:#827717;
 }
 @media (prefers-color-scheme:dark){
   :root{--bg:#12161c;--card:#1b222b;--ink:#e8edf3;--mut:#9aa7b6;--line:#2c3541;
-  --pv:#b79cf2;--sell:#f2a93b;--keep:#5aa6e8;--neg:#ff7b72;--ok:#5fcf85;--bat:#3cc8c8;--sun:#3a3416}
+  --pv:#c3a6ff;--sell:#f2a93b;--keep:#5aa6e8;--neg:#ff7b72;--ok:#5fcf85;--bat:#4dd0c4;--sun:#2e2a17;
+  --bKeep:#3d6a94;--bSell:#9a7233;--bNeg:#9a4a46;--ev1:#66bb6a;--ev2:#90a4ae;--bCh:#4db6ac;--bWait:#607d8b;--bHome:#f06292;--bGrid:#bcaaa4;--load:#d4e157}
 }
 *{box-sizing:border-box}
 body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
@@ -151,14 +154,14 @@ textarea{width:100%;min-height:70px;border:1px solid var(--line);border-radius:6
   <div class="wrap"><div id="chart"></div><div id="tip"></div></div>
   <div class="strip" id="strip" aria-hidden="true"></div>
   <div class="legend">
-    <span><i style="background:var(--sell)"></i>Injecter rapporte plus que d'autoconsommer</span>
-    <span><i style="background:var(--keep)"></i>Autoconsommer vaut mieux</span>
-    <span><i style="background:var(--neg)"></i>Prix spot négatif : ne pas injecter</span>
+    <span><i style="background:var(--bSell)"></i>Injecter rapporte plus que d'autoconsommer</span>
+    <span><i style="background:var(--bKeep)"></i>Autoconsommer vaut mieux</span>
+    <span><i style="background:var(--bNeg)"></i>Prix spot négatif : ne pas injecter</span>
     <span><i style="background:var(--sun);border:1px solid var(--line)"></i>Heures de production PV (lever → coucher, estimées)</span>
-    <span><i style="background:var(--pv)"></i>Production PV estimée (kW, axe de droite)</span>
-    <span id="legApp" style="display:none"><i style="background:var(--keep);opacity:.3"></i>zone claire = heures conseillées · <i style="background:var(--card);border:2px solid var(--ink)"></i>🧺 🍽️ Meilleur départ du cycle</span>
-    <span id="legBat" style="display:none"><i style="background:var(--ok)"></i>🔋 charger (solaire) · <i style="background:var(--mut);opacity:.45"></i>ne pas charger · <i style="background:var(--keep)"></i>décharger pour la maison · <i style="background:var(--sell)"></i>décharger dans le réseau · <i style="background:transparent;border-top:2px dashed var(--bat);height:0;margin-top:6px"></i>état de charge · <i style="background:transparent;border-top:2px solid var(--mut);height:0;margin-top:6px"></i>consommation de la maison, profil type (kW, axe de droite)</span>
-    <span id="legEv"><i style="background:transparent;border:2px solid var(--ok)"></i>① 🚗 Priorité 1 : recharge sur le PV</span> <span id="legEv2"><i style="background:transparent;border:2px solid var(--keep)"></i>② 🌙 Priorité 2 : heures sans PV (réseau)</span>
+    <span><i style="background:transparent;border-top:3px solid var(--pv);height:0;margin-top:6px"></i>Production PV estimée (kW, axe de droite)</span>
+    <span id="legApp" style="display:none"><i style="background:var(--ev1);opacity:.25"></i>zone claire = heures conseillées · <i style="background:var(--card);border:2px solid var(--ink)"></i>🧺 🍽️ Meilleur départ du cycle</span>
+    <span id="legBat" style="display:none">🔋 <i style="background:var(--bCh)"></i>charger (solaire) · <i style="background:var(--bWait)"></i>ne pas charger · <i style="background:var(--bHome)"></i>décharger pour la maison · <i style="background:var(--bGrid)"></i>décharger dans le réseau · <i style="background:transparent;border-top:3px solid var(--bat);height:0;margin-top:6px"></i>état de charge (0–100 %) · <i style="background:transparent;border-top:2px solid var(--load);height:0;margin-top:6px"></i>consommation de la maison, profil type (kW, axe de droite)</span>
+    <span id="legEv"><i style="background:transparent;border:2px solid var(--ev1)"></i>① 🚗 Priorité 1 : recharge sur le PV</span> <span id="legEv2"><i style="background:transparent;border:2px solid var(--ev2)"></i>② 🌙 Priorité 2 : heures sans PV (réseau)</span>
   </div>
 </div>
 
@@ -437,9 +440,9 @@ function render(){
    $('legEv').style.display=(evOn&&two)?'':'none';
    $('legEv2').style.display=(evOn&&evSel.nightAll.length)?'':'none';
    $('legApp').style.display=(['Wl','Lv'].some(k=>{const A2=appRes[k];return A2.best&&A2.best.w[0].date===date}))?'':'none';
-   $('legEv2').innerHTML=`<i style="background:transparent;border:2px solid var(--keep)"></i>${two?'② ':'① '}🌙 Priorité ${two?'2':'1'} : heures sans PV (réseau)`;}
+   $('legEv2').innerHTML=`<i style="background:transparent;border:2px solid var(--ev2)"></i>${two?'② ':'① '}🌙 Priorité ${two?'2':'1'} : heures sans PV (réseau)`;}
   drawChart(date,cost,sun);
-  $('strip').innerHTML=slots.map(s=>`<div style="flex:${s.span};background:${s.spot<0?'var(--neg)':s.inj>cost?'var(--sell)':'var(--keep)'};opacity:${inSun(s)?1:.35}"></div>`).join('');
+  $('strip').innerHTML=slots.map(s=>`<div style="flex:${s.span};background:${s.spot<0?'var(--bNeg)':s.inj>cost?'var(--bSell)':'var(--bKeep)'};opacity:${inSun(s)?1:.45}"></div>`).join('');
   advise(date,cost,sun,sunSlots,sellNow,neg,avgInj);
 }
 
@@ -706,12 +709,12 @@ function drawChart(date,cost,sun){
       grp.forEach(r=>{
         const x0=x(r.start),w=(r.end-r.start)*bw;
         g+=`<rect x="${x0}" y="${T}" width="${w}" height="${ih}" fill="${col}" fill-opacity=".16" stroke="${col}" stroke-width="2" stroke-dasharray="5 3" rx="3"/>`;
-        g+=`<text x="${x0+w/2}" y="${T+20}" text-anchor="middle" font-size="${w>60?20:16}">${icon}</text>`;
-        if(w>90)g+=`<text x="${x0+w/2}" y="${T+38}" text-anchor="middle" font-size="12" font-weight="600" fill="${col}">${label}</text>`;
+        g+=`<text x="${x0+w/2}" y="${T+(batSel?36:20)}" text-anchor="middle" font-size="${w>60?20:16}">${icon}</text>`;
+        if(w>90)g+=`<text x="${x0+w/2}" y="${T+(batSel?54:38)}" text-anchor="middle" font-size="12" font-weight="600" fill="${col}">${label}</text>`;
       });
     };
-    zones(sel(evSel.pv),'var(--ok)','🚗','① Priorité 1 : sur le PV');
-    zones(sel(evSel.nightAll),'var(--keep)','🌙',evSel.pv.length?'② Priorité 2 : hors PV':'① Priorité 1 : hors PV');
+    zones(sel(evSel.pv),'var(--ev1)','🚗','① Priorité 1 : sur le PV');
+    zones(sel(evSel.nightAll),'var(--ev2)','🌙',evSel.pv.length?'② Priorité 2 : hors PV':'① Priorité 1 : hors PV');
     if(evSel.reason!=='passe'&&evSel.hrs>0){
       const vd=view==='today'?0:1,np2=nowP(),nk=np2.h+np2.m/60;
       let sk=evSel.late?nk:evSel.startKey;
@@ -730,14 +733,14 @@ function drawChart(date,cost,sun){
     if(!Ap||!Ap.best||Ap.best.w[0].date!==slots[0].date)return;
     const horsPV=Ap.grid-Ap.best.c<0.005;
     const list=horsPV?Ap.free.filter(s=>s.date===slots[0].date):Ap.best.w;
-    const col=horsPV?'var(--keep)':'var(--ok)';
+    const col=horsPV?'var(--ev2)':'var(--ev1)';
     let grp=[],cur=null;
     list.forEach(s=>{if(cur&&s.idx===cur.end){cur.end=s.idx+s.span}else{cur={start:s.idx,end:s.idx+s.span};grp.push(cur)}});
     grp.forEach(r=>{g+=`<rect x="${x(r.start)}" y="${T}" width="${(r.end-r.start)*bw}" height="${ih}" fill="${col}" fill-opacity=".10" rx="3"/>`});
   });
   // barres
   slots.forEach(s=>{
-    const col=s.spot<0?'var(--neg)':s.inj>cost?'var(--sell)':'var(--keep)';
+    const col=s.spot<0?'var(--bNeg)':s.inj>cost?'var(--bSell)':'var(--bKeep)';
     const y0=y(0),y1=y(s.inj);
     g+=`<rect data-i="${s.idx}" x="${x(s.idx)+.4}" y="${Math.min(y0,y1)}" width="${bw*s.span-.8}" height="${Math.max(1,Math.abs(y0-y1))}" fill="${col}"/>`;
   });
@@ -748,7 +751,7 @@ function drawChart(date,cost,sun){
     const pts=slots.map(s=>[x(s.idx+s.span/2),y2(Math.max(0,s.prod))]);
     pts.unshift([L,pts[0][1]]);pts.push([W-R,pts[pts.length-1][1]]);
     const d=monoPath(pts);
-    g+=`<path d="${d} L${W-R} ${y2(0)} L${L} ${y2(0)} Z" fill="var(--pv)" fill-opacity=".10"/><path d="${d}" fill="none" stroke="var(--pv)" stroke-width="2.4" stroke-linejoin="round"/>`;
+    g+=`<path d="${d} L${W-R} ${y2(0)} L${L} ${y2(0)} Z" fill="var(--pv)" fill-opacity=".07"/><path d="${d}" fill="none" stroke="var(--card)" stroke-width="6" stroke-linejoin="round" opacity=".9"/><path d="${d}" fill="none" stroke="var(--pv)" stroke-width="3" stroke-linejoin="round"/>`;
     for(let v=0;v<=ym;v+=ym>6?Math.ceil(ym/4):1)g+=`<text x="${W-R+5}" y="${y2(v)+4}" font-size="11" fill="var(--pv)">${v}</text>`;
     g+=`<text x="${W-R+5}" y="10" font-size="11" fill="var(--pv)">kW</text>`;
   }
@@ -759,14 +762,14 @@ function drawChart(date,cost,sun){
     late+=`<rect x="${x0}" y="${T+ih-34-ai*34}" width="${ww}" height="28" rx="5" fill="var(--card)" fill-opacity=".75" stroke="var(--ink)" stroke-width="2"/><text x="${x0+ww/2}" y="${T+ih-14-ai*34}" text-anchor="middle" font-size="18">${ic}</text>`;
   });
   if(batSel){ // bande d'actions batterie en haut + courbe d'état de charge (0–100 % sur la hauteur)
-    const bp=batSel.plan.filter(p=>p.date===dd),colA={charge:'var(--ok)',attente:'var(--mut)',maison:'var(--keep)',reseau:'var(--sell)'};
-    bp.forEach(p=>{if(p.act)g+=`<rect x="${x(p.idx)+.4}" y="${T}" width="${bw*p.span-.8}" height="10" fill="${colA[p.act]}" fill-opacity="${p.act==='attente'?.45:.9}"><title>${hh(p.h+p.m/60)} : ${({charge:'charger',attente:'ne pas charger encore',maison:'décharger pour la maison',reseau:'décharger dans le réseau'})[p.act]}, ${Math.round(p.soc*100)} %</title></rect>`});
+    const bp=batSel.plan.filter(p=>p.date===dd),colA={charge:'var(--bCh)',attente:'var(--bWait)',maison:'var(--bHome)',reseau:'var(--bGrid)'};
+    bp.forEach(p=>{if(p.act)g+=`<rect x="${x(p.idx)+.4}" y="${T}" width="${bw*p.span-.8}" height="14" fill="${colA[p.act]}"><title>${hh(p.h+p.m/60)} : ${({charge:'charger',attente:'ne pas charger encore',maison:'décharger pour la maison',reseau:'décharger dans le réseau'})[p.act]}, ${Math.round(p.soc*100)} %</title></rect>`});
     if(bp.length){
       const ys=v=>T+ih*(1-v),pts=bp.map(p=>`${x(p.idx+p.span)} ${ys(p.soc)}`);
       const i0=batSel.plan.indexOf(bp[0]),s0=i0>0?batSel.plan[i0-1].soc:batSel.soc0;
-      g+=`<path d="M${x(bp[0].idx)} ${ys(s0)} L${pts.join(' L')}" fill="none" stroke="var(--bat)" stroke-width="2.4" stroke-dasharray="6 3"/>`;
+      g+=`<path d="M${x(bp[0].idx)} ${ys(s0)} L${pts.join(' L')}" fill="none" stroke="var(--card)" stroke-width="7" stroke-linejoin="round" opacity=".9"/><path d="M${x(bp[0].idx)} ${ys(s0)} L${pts.join(' L')}" fill="none" stroke="var(--bat)" stroke-width="3" stroke-linejoin="round"/>`;
       const ym2=Math.max(1,Math.ceil(Math.max(0,...slots.map(s=>s.prod)))),yl=v=>T+ih*(1-Math.min(v,ym2)/ym2); // même échelle que la production PV
-      g+=`<path d="M${bp.map(p=>`${x(p.idx)} ${yl(p.house)} L${x(p.idx+p.span)} ${yl(p.house)}`).join(' L')}" fill="none" stroke="var(--mut)" stroke-width="1.6"/>`;
+      g+=`<path d="M${bp.map(p=>`${x(p.idx)} ${yl(p.house)} L${x(p.idx+p.span)} ${yl(p.house)}`).join(' L')}" fill="none" stroke="var(--card)" stroke-width="5" opacity=".9"/><path d="M${bp.map(p=>`${x(p.idx)} ${yl(p.house)} L${x(p.idx+p.span)} ${yl(p.house)}`).join(' L')}" fill="none" stroke="var(--load)" stroke-width="2.2"/>`;
       g+=`<text x="${x(bp[0].idx)+4}" y="${ys(s0)-6}" font-size="12" font-weight="700" fill="var(--bat)" stroke="var(--card)" stroke-width="3" paint-order="stroke">🔋 ${Math.round(s0*100)} %</text>`;
     }
   }
