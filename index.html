@@ -136,10 +136,10 @@ textarea{width:100%;min-height:70px;border:1px solid var(--line);border-radius:6
       <label>Puissance max. charge/décharge (kW)<input id="pBatKw" type="number" step="0.1" min="0" value="5"></label>
       <label>État de charge actuel (%)<input id="pBatSoc" type="number" step="1" min="0" max="100" value="30"></label>
       <label>Réserve minimale (%)<input id="pBatMin" type="number" step="1" min="0" max="100" value="10"></label>
-      <label>Consommation de la maison (kW, moyenne)<input id="pBatHouse" type="number" step="0.1" min="0" value="0.5"></label>
+      <label>Consommation de la maison (kWh par an, sans voiture)<input id="pBatHouse" type="number" step="100" min="0" value="4500"></label>
       <label>Usure (ct par kWh déchargé dans le réseau)<input id="pBatWear" type="number" step="0.5" min="0" value="3"></label>
     </div>
-    <p class="small">La batterie se charge uniquement avec le solaire, jamais depuis le réseau. Elle peut se décharger pour la maison ou dans le réseau. La page cherche, pour aujourd'hui et demain, quand la remplir (aux heures où le solaire injecté rapporte le moins) et quand la vider (aux heures où l'énergie vaut le plus), en comptant environ 10 % de pertes aller-retour. L'usure n'est comptée que pour la décharge dans le réseau : elle évite de vider la batterie pour un petit gain.</p>
+    <p class="small">La batterie se charge uniquement avec le solaire, jamais depuis le réseau. Elle peut se décharger pour la maison ou dans le réseau. La page cherche, pour aujourd'hui et demain, quand la remplir (aux heures où le solaire injecté rapporte le moins) et quand la vider (aux heures où l'énergie vaut le plus), en comptant environ 10 % de pertes aller-retour. La consommation de la maison suit un profil type : faible la nuit, plus haute aux repas et le soir, éclairage selon la saison et l'heure du coucher du soleil, plus en hiver qu'en été. La voiture, le lave-linge et le lave-vaisselle activés s'y ajoutent aux heures conseillées. L'usure n'est comptée que pour la décharge dans le réseau : elle évite de vider la batterie pour un petit gain.</p>
   </div>
   <div class="kpis" id="kpis"></div>
 </div>
@@ -157,7 +157,7 @@ textarea{width:100%;min-height:70px;border:1px solid var(--line);border-radius:6
     <span><i style="background:var(--sun);border:1px solid var(--line)"></i>Heures de production PV (lever → coucher, estimées)</span>
     <span><i style="background:var(--pv)"></i>Production PV estimée (kW, axe de droite)</span>
     <span id="legApp" style="display:none"><i style="background:var(--keep);opacity:.3"></i>zone claire = heures conseillées · <i style="background:var(--card);border:2px solid var(--ink)"></i>🧺 🍽️ Meilleur départ du cycle</span>
-    <span id="legBat" style="display:none"><i style="background:var(--ok)"></i>🔋 charger (solaire) · <i style="background:var(--mut);opacity:.45"></i>ne pas charger encore · <i style="background:var(--keep)"></i>décharger pour la maison · <i style="background:var(--sell)"></i>décharger dans le réseau · <i style="background:transparent;border-top:2px dashed var(--bat);height:0;margin-top:6px"></i>état de charge</span>
+    <span id="legBat" style="display:none"><i style="background:var(--ok)"></i>🔋 charger (solaire) · <i style="background:var(--mut);opacity:.45"></i>ne pas charger · <i style="background:var(--keep)"></i>décharger pour la maison · <i style="background:var(--sell)"></i>décharger dans le réseau · <i style="background:transparent;border-top:2px dashed var(--bat);height:0;margin-top:6px"></i>état de charge · <i style="background:transparent;border-top:2px solid var(--mut);height:0;margin-top:6px"></i>consommation de la maison, profil type (kW, axe de droite)</span>
     <span id="legEv"><i style="background:transparent;border:2px solid var(--ok)"></i>① 🚗 Priorité 1 : recharge sur le PV</span> <span id="legEv2"><i style="background:transparent;border:2px solid var(--keep)"></i>② 🌙 Priorité 2 : heures sans PV (réseau)</span>
   </div>
 </div>
@@ -525,20 +525,35 @@ function appPlan(k,cost,used){ // k = 'Wl' ou 'Lv' ; used = surplus déjà pris 
   return R;
 }
 const BAT_ETA=0.95; // rendement charge et décharge (≈ 90 % aller-retour)
+const PROFIL=[.45,.4,.38,.38,.4,.5,.9,1.3,1,.85,.85,1.1,1.6,1.2,.85,.8,.9,1.2,1.7,1.9,1.6,1.35,1,.7]; // maison type, poids horaires (repas, soirée, nuit basse)
+function houseKw(date,mid,annual){ // consommation de la maison (kW) à l'heure mid du jour date : profil type + éclairage + saison
+  const d=new Date(date+'T12:00:00Z'),doy=Math.floor((d-Date.UTC(d.getUTCFullYear(),0,0))/86400000);
+  const saison=1+0.18*Math.cos(2*Math.PI*(doy-15)/365); // ≈ +18 % en janvier, −18 % en juillet
+  const sw=sunWindow(date),light=h=>((h>=sw.set&&h<23)||(h>=6&&h<sw.rise))?0.45:0; // éclairage après le coucher et avant le lever (heures d'éveil)
+  let tot=0;for(let h=0;h<24;h++)tot+=PROFIL[h]+light(h+.5);
+  const h=Math.min(23,Math.floor(mid));
+  return annual/365*saison*(PROFIL[h]+light(mid))/tot;
+}
+function extraKw(){ // consommations pilotées ajoutées à la maison (kW par pas de temps) : voiture (PV et réseau), lave-linge, lave-vaisselle
+  const o={},add=(ts,kw)=>{o[ts]=(o[ts]||0)+kw};
+  if(evOn&&evSel){Object.entries(evSel.carPw||{}).forEach(([t,kw])=>add(t,kw));(evSel.night||[]).forEach(s=>add(s.ts,evSel.evKw))}
+  ['Wl','Lv'].forEach(k=>{const A=appRes&&appRes[k];if(A&&A.on&&A.best)A.best.w.forEach(s=>add(s.ts,A.P))});
+  return o;
+}
 function batPlan(cost){ // optimisation de la batterie (programmation dynamique) : charge solaire seule, décharge maison ou réseau
   if($(P.batOn).value!=='1'||!allSlots.length)return null;
-  const cap=num('batKwh'),pw=num('batKw'),house=Math.max(0,num('batHouse')),wear=Math.max(0,num('batWear'));
+  const cap=num('batKwh'),pw=num('batKw'),annual=Math.max(0,num('batHouse')),wear=Math.max(0,num('batWear'));
   if(!(cap>0&&pw>0))return null;
   const N=50,e=cap/N,clamp=v=>Math.min(1,Math.max(0,(v||0)/100));
   const kMin=Math.ceil(clamp(num('batMin'))*N-1e-9),k0=Math.max(kMin,Math.round(clamp(num('batSoc'))*N));
   const np=nowP(),nowKey=np.h+np.m/60,q=1; // plan calculé heure par heure (plus lisible), même en affichage 15 min
   const L0=allSlots.filter(s=>s.dayIdx*24+s.h+s.m/60+s.span*.25>nowKey+1e-6);
   if(!L0.length)return null;
-  const car=(evSel&&evSel.carPw)||{},G=[];
+  const extra=extraKw(),G=[];
   L0.forEach(s=>{const g=G[G.length-1];if(g&&g.dayIdx===s.dayIdx&&g.h===s.h)g.q.push(s);else G.push({dayIdx:s.dayIdx,h:s.h,q:[s]})});
   const S=G.map(g=>{const n=g.q.length,f=g.q.reduce((a,s)=>a+s.span*.25,0),av=k=>g.q.reduce((a,s)=>a+s[k],0)/n;
-    const load=house+g.q.reduce((a,s)=>a+(car[s.ts]||0),0)/n,prod=av('prod');
-    return {s:{...g.q[0],inj:av('inj'),prod,isDay:g.q.some(s=>s.isDay)},parts:g.q,f,sur:Math.max(0,prod-load)*f,def:Math.max(0,load-prod)*f}});
+    const house=g.q.reduce((a,s)=>a+houseKw(s.date,s.h+s.m/60+s.span*.125,annual),0)/n,load=house+g.q.reduce((a,s)=>a+(extra[s.ts]||0),0)/n,prod=av('prod');
+    return {s:{...g.q[0],inj:av('inj'),prod,isDay:g.q.some(s=>s.isDay)},parts:g.q,f,load,house,sur:Math.max(0,prod-load)*f,def:Math.max(0,load-prod)*f}});
   // valeur (ct) d'un pas de temps selon l'énergie chargée (c, kWh pris au solaire) et déchargée (d, kWh livrés)
   const flow=(x,c,d)=>{const exp=x.sur-c,imp=x.def,use=Math.min(d,imp),out=d-use;return (exp+out)*x.s.inj-(imp-use)*cost-out/BAT_ETA*wear}; // usure comptée seulement sur ce qui part au réseau (l'autoconsommation est le rôle normal de la batterie)
   const endV=cost*BAT_ETA; // valeur d'1 kWh stocké restant à la fin : servira à la maison (valeur prudente)
@@ -564,7 +579,7 @@ function batPlan(cost){ // optimisation de la batterie (programmation dynamique)
     const j=nx[t][k],c=j>k?(j-k)*e/BAT_ETA:0,d=j<k?(k-j)*e*BAT_ETA:0;
     const out=Math.max(0,d-x.def),act=c>1e-6?'charge':d>1e-6?(out>e?'reseau':'maison'):(x.sur>0.05&&k<N?'attente':'');
     opt+=flow(x,c,d);const kp=k;k=j;
-    x.parts.forEach((p,i)=>plan.push({...p,act,soc:(kp+(j-kp)*(i+1)/x.parts.length)/N,out:out/x.parts.length}));
+    x.parts.forEach((p,i)=>plan.push({...p,act,soc:(kp+(j-kp)*(i+1)/x.parts.length)/N,out:out/x.parts.length,load:x.load,house:x.house}));
   });
   opt+=k*e*endV;
   // fonctionnement automatique habituel : charge tout le surplus, décharge pour couvrir la maison
@@ -648,7 +663,7 @@ function advise(date,cost,sun,sunSlots,sellNow,neg,avgInj){
     if(B.reseau.length)L2.push(`<b>Décharger dans le réseau</b> (rachat le plus haut, environ ${f1(B.kwhRes)} kWh) : ${rangesDay(B.reseau)}.`);
     if(!L2.length)L2.push('Rien à faire : la batterie garde sa charge.');
     const g=B.gain>0.005?` Par rapport au fonctionnement automatique habituel (charger dès qu'il y a du surplus, décharger dès que la maison consomme), ce plan rapporte environ <b>${B.gain.toFixed(2).replace('.',',')} CHF</b> de plus sur la période.`:' Ici, le fonctionnement automatique habituel fait déjà aussi bien.';
-    A.push(['ok','🔋 Batterie',`État de charge ${pc(B.soc0)} maintenant, ${pc(B.socEnd)} à la fin de la période. `+L2.join(' ')+g+' Plan basé sur la prévision solaire et une consommation moyenne de la maison : à revoir si le temps change.']);
+    A.push(['ok','🔋 Batterie',`État de charge ${pc(B.soc0)} maintenant, ${pc(B.socEnd)} à la fin de la période. `+L2.join(' ')+g+' Plan basé sur la prévision solaire et un profil de consommation type (plus la voiture et les machines activées) : à revoir si le temps change.']);
   }
   // 5. recharge réseau bon marché
   const cheap=slots.slice().sort((a,b)=>a.inj-b.inj)[0];
@@ -750,6 +765,8 @@ function drawChart(date,cost,sun){
       const ys=v=>T+ih*(1-v),pts=bp.map(p=>`${x(p.idx+p.span)} ${ys(p.soc)}`);
       const i0=batSel.plan.indexOf(bp[0]),s0=i0>0?batSel.plan[i0-1].soc:batSel.soc0;
       g+=`<path d="M${x(bp[0].idx)} ${ys(s0)} L${pts.join(' L')}" fill="none" stroke="var(--bat)" stroke-width="2.4" stroke-dasharray="6 3"/>`;
+      const ym2=Math.max(1,Math.ceil(Math.max(0,...slots.map(s=>s.prod)))),yl=v=>T+ih*(1-Math.min(v,ym2)/ym2); // même échelle que la production PV
+      g+=`<path d="M${bp.map(p=>`${x(p.idx)} ${yl(p.house)} L${x(p.idx+p.span)} ${yl(p.house)}`).join(' L')}" fill="none" stroke="var(--mut)" stroke-width="1.6"/>`;
       g+=`<text x="${x(bp[0].idx)+4}" y="${ys(s0)-6}" font-size="12" font-weight="700" fill="var(--bat)" stroke="var(--card)" stroke-width="3" paint-order="stroke">🔋 ${Math.round(s0*100)} %</text>`;
     }
   }
