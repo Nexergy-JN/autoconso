@@ -23,3 +23,26 @@ Les données personnelles ne sont **jamais** dans le dépôt : elles sont dans d
 | `ALERTES_ADMIN` | facultatif : adresse qui reçoit le résumé (par défaut info@nexergy.ch) |
 
 Test : Actions → « Mise à jour day-ahead » → Run workflow → cocher « Mail de test » (résumé seulement, aucun client).
+
+## Bridage de l'injection PV aux prix négatifs
+
+Après les prix, `scripts/consignes.py` publie `data/consignes.json` : pour chaque **profil générique**
+(aucune donnée client), les créneaux où l'injection doit être limitée (0 W) :
+
+- `spot_negatif` : spot CH négatif ;
+- `rachat_negatif_<grd>` (ex. `rachat_negatif_oiken`) : spot + garantie d'origine du GRD négatif.
+
+Chez le client, un Raspberry Pi lance `scripts/brider_huawei.py` toutes les 5 minutes : il lit
+`https://nexergy-jn.github.io/autoconso/data/consignes.json` et applique la consigne à l'onduleur
+Huawei SUN2000 en Modbus TCP (via le SDongle). **Sécurité locale** : fichier injoignable, périmé
+(plus de 48 h), expiré ou de version inconnue ⇒ retour aux réglages d'origine de l'onduleur.
+
+```
+uv run scripts/brider_huawei.py --hote 192.168.1.50 --lire                       # lecture seule
+uv run scripts/brider_huawei.py --hote 192.168.1.50 --profil rachat_negatif_oiken  # cron */5
+```
+
+Avec une borne de recharge, ajouter `--borne` : marge de 500 W pendant la charge (`--marge-voiture`) et relâche 5 min / 30 min pour laisser démarrer la voiture. Sans `--borne` : bridage simple à 0 W.
+
+Sans compteur Huawei, l'onduleur ne peut limiter que sa production totale : `--production-min 1500`
+garde 1,5 kW pendant les créneaux (part fixe d'autoconsommation) au lieu de couper à 0.
