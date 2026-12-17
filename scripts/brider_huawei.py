@@ -272,26 +272,34 @@ async def principal(a) -> int:
         print(explication)
 
         if w is not None and not a.test_bridage and not a.sans_borne:
+            en_charge = None  # None = inconnu
             try:
                 ub = await adresse_borne(appareil, a.unite_borne)
                 eb = await etat_borne(appareil, ub) if ub is not None else None
             except Exception:
-                eb = None  # borne illisible : on applique la consigne
-            if eb and eb[0] in ETATS_BORNE_SOLAIRE:
-                # la voiture absorbe (ou attend) le surplus : on ne bride pas, sinon la borne
-                # en mode solaire ne verrait plus de surplus et s'arrêterait
-                print(f"   borne en charge / attente solaire (état {eb[0]}, {eb[1]} kW) -> pas de bridage")
-                w = None
-            elif eb:
-                print(f"   borne sans charge (état {eb[0]}) -> bridage")
+                eb = None  # borne illisible
+            if eb:
+                en_charge = eb[0] in ETATS_BORNE_SOLAIRE
+                print(f"   borne : état {eb[0]}, {eb[1]} kW")
             elif a.conso_voiture > 0:
                 # borne illisible : repli sur la consommation de la maison (onduleur - injection compteur)
                 conso = await consommation_maison(appareil)
-                if conso is not None and conso >= a.conso_voiture:
-                    print(f"   maison {conso:.0f} W >= {a.conso_voiture} W (voiture en charge ?) -> pas de bridage")
+                if conso is not None:
+                    en_charge = conso >= a.conso_voiture
+                    print(f"   maison {conso:.0f} W (seuil voiture {a.conso_voiture} W)")
+            if en_charge:
+                if a.marge_voiture > 0:
+                    # on laisse un petit surplus visible pour que la borne en mode solaire garde
+                    # (ou augmente) sa puissance ; le reste du surplus est coupé
+                    w = max(w, a.marge_voiture)
+                    print(f"   voiture en charge -> injection limitée à {w} W (marge pour la borne)")
+                else:
+                    print("   voiture en charge -> pas de bridage")
                     w = None
-                elif conso is not None:
-                    print(f"   maison {conso:.0f} W -> bridage")
+            elif etat.get("bride") and a.fenetre_demarrage and datetime.now().minute % 30 < 5:
+                # fenêtre de 5 min toutes les 30 min : la borne voit le surplus et peut démarrer
+                print("   fenêtre de démarrage voiture (5 min / 30 min) -> bridage relâché")
+                w = None
 
         if w is not None and not etat.get("bride"):
             origine = await lire_reglages(appareil)
@@ -336,9 +344,14 @@ def main() -> None:
                         "pour couvrir la consommation de base). Défaut 0 = coupure complète.")
     p.add_argument("--unite-borne", type=int, help="adresse Modbus de la borne Huawei (sinon détectée)")
     p.add_argument("--sans-borne", action="store_true", help="ignorer la borne Huawei")
-    p.add_argument("--conso-voiture", type=int, default=2500,
+    p.add_argument("--marge-voiture", type=int, default=500,
+                   help="voiture en charge : injection max laissée (W) pour que la borne voie un surplus. "
+                        "0 = ne pas brider du tout pendant la charge. Défaut 500.")
+    p.add_argument("--sans-fenetre", dest="fenetre_demarrage", action="store_false",
+                   help="ne pas relâcher le bridage 5 min toutes les 30 min (démarrage de la voiture)")
+    p.add_argument("--conso-voiture", type=int, default=5000,
                    help="si la borne est illisible : pas de bridage quand la maison consomme au moins "
-                        "ces W (voiture en charge probable). 0 = désactivé. Défaut 2500.")
+                        "ces W (voiture en charge probable). 0 = désactivé. Défaut 5000.")
     p.add_argument("--url", default=URL_CONSIGNES)
     p.add_argument("--etat", type=Path, default=ETAT_DEFAUT)
     g = p.add_mutually_exclusive_group()
