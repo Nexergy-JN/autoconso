@@ -46,3 +46,26 @@ Avec une borne de recharge, ajouter `--borne` : marge de 500 W pendant la charge
 
 Sans compteur Huawei, l'onduleur ne peut limiter que sa production totale : `--production-min 1500`
 garde 1,5 kW pendant les créneaux (part fixe d'autoconsommation) au lieu de couper à 0.
+
+## Relevé des données de l'onduleur (espace client, étape 1)
+
+`scripts/releve.py` lit les compteurs de l'onduleur toutes les 5 minutes et les garde dans un
+fichier SQLite **sur le Pi** (`~/releves.sqlite`). Lecture seule : rien n'est écrit dans l'onduleur,
+rien n'est envoyé sur Internet, et aucune donnée client n'arrive dans ce dépôt public.
+
+Le format des relevés est commun à toutes les marques (compteurs cumulés en kWh : production,
+injection, soutirage, charge et décharge batterie ; plus état de charge et bridage en cours).
+Pilote disponible : `huawei`. Prévus (SunSpec) : `fronius`, `sma`, `solaredge`.
+
+Le lancer sur la même ligne cron que le bridage, **après** lui, pour ne jamais ouvrir deux
+connexions en même temps sur le SDongle :
+
+```
+*/5 * * * * uv run brider_huawei.py --hote 172.22.22.110 ... >> brider.log 2>&1 ; uv run releve.py --hote 172.22.22.110 >> releve.log 2>&1
+```
+
+```
+uv run scripts/releve.py --hote 172.22.22.110 --lire     # affiche un relevé, n'enregistre rien
+uv run scripts/releve.py --bilan 7                       # kWh par jour (à comparer avec FusionSolar)
+uv run scripts/releve.py --exporter releves.csv          # quarts d'heure pour Excel (séparateur ;)
+```
