@@ -1,0 +1,355 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["huawei-solar==3.2.4"]
+# ///
+"""Relever les compteurs de l'onduleur et les garder dans un fichier local (SQLite).
+
+Nexergy - étape 1 de l'espace client : LECTURE SEULE, rien n'est écrit dans l'onduleur
+et rien n'est envoyé sur Internet. À lancer toutes les 5 minutes (cron), juste APRÈS
+brider_huawei.py sur la même ligne, pour que les deux scripts ne parlent jamais en même
+temps au SDongle.
+
+Format commun à toutes les marques
+  Chaque relevé contient les mêmes champs, quelle que soit la marque de l'onduleur :
+    production_kwh   énergie AC sortie de l'onduleur depuis sa mise en service (compteur)
+    injection_kwh    énergie injectée dans le réseau (compteur, si compteur réseau)
+    soutirage_kwh    énergie achetée au réseau (compteur, si compteur réseau)
+    charge_kwh       énergie chargée dans la batterie (compteur, si batterie)
+    decharge_kwh     énergie déchargée de la batterie (compteur, si batterie)
+    puissance_w      puissance AC de l'onduleur au moment du relevé
+    reseau_w         puissance au compteur réseau (+ = injection, - = soutirage)
+    batterie_w       puissance batterie (+ = charge, - = décharge)
+    soc_pct          état de charge de la batterie
+    bride            1 si brider_huawei.py était en train de brider, sinon 0
+  Un champ inconnu (pas de compteur, pas de batterie) reste vide.
+  On garde les compteurs cumulés : la différence entre deux relevés donne l'énergie exacte
+  de la période, même si un relevé manque.
+
+Pilotes : huawei (disponible). fronius, sma, solaredge : prévus (SunSpec), pas encore écrits.
+
+Utilisation
+  uv run releve.py --hote 172.22.22.110 --lire        # affiche un relevé, n'enregistre rien
+  uv run releve.py --hote 172.22.22.110               # relève et enregistre (cron */5)
+  uv run releve.py --bilan 7                          # totaux par jour des 7 derniers jours
+  uv run releve.py --exporter releves.csv             # quarts d'heure en CSV (Excel)
+  uv run releve.py --exporter releves.csv --depuis 2026-12-19
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import csv
+import json
+import sqlite3
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+BASE_DEFAUT = Path.home() / "releves.sqlite"
+ETAT_BRIDAGE = Path.home() / ".brider_huawei_etat.json"  # écrit par brider_huawei.py
+FORMAT_VERSION = 1
+
+CHAMPS = ["production_kwh", "injection_kwh", "soutirage_kwh", "charge_kwh", "decharge_kwh",
+          "puissance_w", "reseau_w", "batterie_w", "soc_pct"]
+COMPTEURS = ["production_kwh", "injection_kwh", "soutirage_kwh", "charge_kwh", "decharge_kwh"]
+
+
+# ---------------------------------------------------------------- pilotes
+
+class Pilote:
+    """Interface commune : chaque marque rend le même dictionnaire de mesures."""
+
+    marque = "?"
+
+    def __init__(self, hote: str, port: int, unite: int):
+        self.hote, self.port, self.unite = hote, port, unite
+        self.modele = ""
+        self.serie = ""
+
+    async def connecter(self) -> None:
+        raise NotImplementedError
+
+    async def lire(self) -> dict:
+        """{champ: valeur ou None} pour chaque nom de CHAMPS."""
+        raise NotImplementedError
+
+    async def fermer(self) -> None:
+        pass
+
+
+class PiloteHuawei(Pilote):
+    marque = "huawei"
+
+    async def connecter(self) -> None:
+        from huawei_solar import create_device_instance, create_tcp_client
+
+        self.client = create_tcp_client(self.hote, self.port, unit_id=self.unite)
+        self.appareil = await create_device_instance(self.client)
+        self.modele = getattr(self.appareil, "model_name", "") or ""
+        self.serie = getattr(self.appareil, "serial_number", "") or ""
+
+    async def _valeur(self, nom) -> float | None:
+        try:
+            return float((await self.appareil.get(nom)).value)
+        except Exception:
+            return None  # registre absent (pas de compteur, pas de batterie) ou illisible
+
+    async def lire(self) -> dict:
+        from huawei_solar import register_names as rn
+
+        m = {
+            "production_kwh": await self._valeur(rn.ACCUMULATED_YIELD_ENERGY),
+            "puissance_w": await self._valeur(rn.ACTIVE_POWER),
+        }
+        if getattr(self.appareil, "power_meter_online", False):
+            m["injection_kwh"] = await self._valeur(rn.GRID_EXPORTED_ENERGY)
+            m["soutirage_kwh"] = await self._valeur(rn.GRID_ACCUMULATED_ENERGY)
+            m["reseau_w"] = await self._valeur(rn.POWER_METER_ACTIVE_POWER)
+        if await self._a_une_batterie():
+            m["soc_pct"] = await self._valeur(rn.STORAGE_STATE_OF_CAPACITY)
+            m["batterie_w"] = await self._valeur(rn.STORAGE_CHARGE_DISCHARGE_POWER)
+            m["charge_kwh"] = await self._valeur(rn.STORAGE_TOTAL_CHARGE)
+            m["decharge_kwh"] = await self._valeur(rn.STORAGE_TOTAL_DISCHARGE)
+        return {c: m.get(c) for c in CHAMPS}
+
+    async def _a_une_batterie(self) -> bool:
+        try:
+            from huawei_solar.register_values import StorageProductModel
+
+            return self.appareil.battery_type != StorageProductModel.NONE
+        except Exception:
+            return False
+
+    async def fermer(self) -> None:
+        try:
+            await self.appareil.stop()
+        except Exception:
+            pass
+
+
+class PilotePrevu(Pilote):
+    async def connecter(self) -> None:
+        raise SystemExit(f"Le pilote « {self.marque} » est prévu (SunSpec) mais pas encore écrit.")
+
+
+class PiloteFronius(PilotePrevu):
+    marque = "fronius"
+
+
+class PiloteSMA(PilotePrevu):
+    marque = "sma"
+
+
+class PiloteSolarEdge(PilotePrevu):
+    marque = "solaredge"
+
+
+PILOTES = {p.marque: p for p in (PiloteHuawei, PiloteFronius, PiloteSMA, PiloteSolarEdge)}
+
+
+# ---------------------------------------------------------------- base locale
+
+def ouvrir_base(fichier: Path) -> sqlite3.Connection:
+    db = sqlite3.connect(fichier)
+    db.execute(f"""CREATE TABLE IF NOT EXISTS releves (
+        ts TEXT PRIMARY KEY,           -- heure UTC du relevé, arrondie aux 5 min
+        marque TEXT, modele TEXT, serie TEXT,
+        {", ".join(f"{c} REAL" for c in CHAMPS)},
+        bride INTEGER,
+        format INTEGER,
+        envoye INTEGER DEFAULT 0       -- pour l'étape 2 (envoi au serveur)
+    )""")
+    return db
+
+
+def heure_arrondie(maintenant: datetime | None = None) -> datetime:
+    t = (maintenant or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    return t.replace(minute=t.minute - t.minute % 5, second=0, microsecond=0)
+
+
+def enregistrer(db: sqlite3.Connection, ts: datetime, pilote: Pilote, mesures: dict, bride: int) -> None:
+    cols = ["ts", "marque", "modele", "serie", *CHAMPS, "bride", "format"]
+    vals = [ts.isoformat(timespec="minutes"), pilote.marque, pilote.modele, pilote.serie,
+            *(mesures.get(c) for c in CHAMPS), bride, FORMAT_VERSION]
+    db.execute(f"INSERT OR REPLACE INTO releves ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})", vals)
+    db.commit()
+
+
+def etat_bridage(fichier: Path) -> int:
+    try:
+        return 1 if json.loads(fichier.read_text()).get("bride") else 0
+    except (FileNotFoundError, json.JSONDecodeError, AttributeError):
+        return 0
+
+
+# ---------------------------------------------------------------- calculs
+
+def lignes(db: sqlite3.Connection, depuis: datetime | None = None) -> list[dict]:
+    db.row_factory = sqlite3.Row
+    sql, args = "SELECT * FROM releves", ()
+    if depuis:
+        # un relevé avant le début, pour que le premier intervalle soit complet
+        sql += " WHERE ts >= (SELECT COALESCE(MAX(ts), '') FROM releves WHERE ts < ?)"
+        args = (depuis.astimezone(timezone.utc).isoformat(timespec="minutes"),)
+    return [dict(r) for r in db.execute(sql + " ORDER BY ts", args)]
+
+
+def ecart(a: dict, b: dict, champ: str) -> float | None:
+    """Énergie entre deux relevés ; None si inconnue ou compteur remis à zéro."""
+    if a.get(champ) is None or b.get(champ) is None:
+        return None
+    d = b[champ] - a[champ]
+    return d if d >= 0 else None
+
+
+def energies(a: dict, b: dict) -> dict:
+    """Énergies (kWh) entre deux relevés, avec la consommation de la maison déduite.
+
+    Huawei hybride : la production AC de l'onduleur contient déjà la décharge de la batterie
+    et ne contient pas ce que le PV a mis directement dans la batterie. D'où :
+      consommation = production AC + soutirage - injection
+      PV réel      = production AC + charge - décharge
+    """
+    e = {c: ecart(a, b, c) for c in COMPTEURS}
+    p, s, i = e["production_kwh"], e["soutirage_kwh"], e["injection_kwh"]
+    e["consommation_kwh"] = p + s - i if None not in (p, s, i) else None
+    ch, dch = e["charge_kwh"], e["decharge_kwh"]
+    e["pv_kwh"] = p + ch - dch if None not in (p, ch, dch) else p
+    return e
+
+
+def par_periode(rel: list[dict], cle) -> list[tuple[str, dict, dict]]:
+    """Regroupe les relevés par période (cle(ts local) -> nom) : (nom, premier, dernier).
+
+    Le relevé de début est le dernier de la période précédente, pour ne rien perdre entre deux.
+    """
+    out: list[tuple[str, dict, dict]] = []
+    precedent = None
+    for r in rel:
+        local = datetime.fromisoformat(r["ts"]).astimezone()
+        nom = cle(local)
+        if out and out[-1][0] == nom:
+            out[-1] = (nom, out[-1][1], r)
+        else:
+            out.append((nom, precedent or r, r))
+        precedent = r
+    return out
+
+
+def jour(t: datetime) -> str:
+    # le relevé de minuit clôt la journée précédente
+    return (t - timedelta(minutes=1)).strftime("%Y-%m-%d")
+
+
+def debut_quart(t: datetime) -> str:
+    # un relevé à hh:15 clôt le quart hh:00-hh:15
+    t = t - timedelta(minutes=1)
+    return t.replace(minute=t.minute - t.minute % 15).strftime("%Y-%m-%d %H:%M")
+
+
+def fmt(v: float | None, n: int = 2) -> str:
+    return "" if v is None else f"{v:.{n}f}"
+
+
+# ---------------------------------------------------------------- commandes
+
+async def relever(a) -> int:
+    pilote = PILOTES[a.marque](a.hote, a.port, a.unite)
+    for essai in (1, 2):
+        try:
+            await asyncio.wait_for(pilote.connecter(), 30)
+            break
+        except (Exception, asyncio.TimeoutError) as e:
+            if essai == 2:
+                print(f"{datetime.now():%d.%m %H:%M} connexion impossible ({a.hote}:{a.port}) : {e!r}")
+                return 2
+            await asyncio.sleep(5)
+    try:
+        mesures = await asyncio.wait_for(pilote.lire(), 60)
+    finally:
+        await pilote.fermer()
+
+    bride = etat_bridage(a.etat_bridage)
+    if a.lire:
+        print(f"{pilote.marque} {pilote.modele} (n° {pilote.serie})")
+        for c in CHAMPS:
+            print(f"  {c:15} {fmt(mesures[c], 2) or '(inconnu)'}")
+        print(f"  {'bride':15} {bride}")
+        return 0
+
+    ts = heure_arrondie()
+    with ouvrir_base(a.base) as db:
+        enregistrer(db, ts, pilote, mesures, bride)
+    connus = sum(v is not None for v in mesures.values())
+    print(f"{datetime.now():%d.%m %H:%M} relevé enregistré ({connus}/{len(CHAMPS)} mesures)")
+    return 0
+
+
+def bilan(a) -> int:
+    depuis = datetime.now().astimezone().replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=a.bilan - 1)
+    with ouvrir_base(a.base) as db:
+        rel = lignes(db, depuis)
+    if len(rel) < 2:
+        print("pas encore assez de relevés")
+        return 0
+    print(f"{'jour':10}  {'PV':>7}  {'inject.':>7}  {'achat':>7}  {'conso':>7}  {'relevés':>7}  (kWh)")
+    for nom, debut, fin in par_periode(rel, jour):
+        if debut is fin or nom < depuis.strftime("%Y-%m-%d"):
+            continue
+        e = energies(debut, fin)
+        n = sum(1 for r in rel if jour(datetime.fromisoformat(r["ts"]).astimezone()) == nom)
+        print(f"{nom:10}  {fmt(e['pv_kwh'], 1):>7}  {fmt(e['injection_kwh'], 1):>7}  "
+              f"{fmt(e['soutirage_kwh'], 1):>7}  {fmt(e['consommation_kwh'], 1):>7}  {n:>7}")
+    print("relevés attendus : 288 par jour complet (toutes les 5 min)")
+    return 0
+
+
+def exporter(a) -> int:
+    depuis = datetime.fromisoformat(a.depuis).astimezone() if a.depuis else None
+    with ouvrir_base(a.base) as db:
+        rel = lignes(db, depuis)
+    entetes = ["debut_quart", "pv_kwh", "production_onduleur_kwh", "injection_kwh", "soutirage_kwh",
+               "consommation_kwh", "charge_kwh", "decharge_kwh", "soc_pct", "bride"]
+    n = 0
+    with open(a.exporter, "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.writer(f, delimiter=";")
+        w.writerow(entetes)
+        for nom, debut, fin in par_periode(rel, debut_quart):
+            if debut is fin or (depuis and nom < depuis.strftime("%Y-%m-%d %H:%M")):
+                continue
+            e = energies(debut, fin)
+            w.writerow([nom, fmt(e["pv_kwh"], 3), fmt(e["production_kwh"], 3), fmt(e["injection_kwh"], 3),
+                        fmt(e["soutirage_kwh"], 3), fmt(e["consommation_kwh"], 3), fmt(e["charge_kwh"], 3),
+                        fmt(e["decharge_kwh"], 3), fmt(fin.get("soc_pct"), 0), fin.get("bride") or 0])
+            n += 1
+    print(f"{n} quarts d'heure exportés dans {a.exporter}")
+    return 0
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--marque", choices=sorted(PILOTES), default="huawei")
+    p.add_argument("--hote", help="adresse IP de l'onduleur ou du SDongle, ex. 172.22.22.110")
+    p.add_argument("--port", type=int, default=502)
+    p.add_argument("--unite", type=int, default=1, help="unit ID Modbus (1 via SDongle Huawei)")
+    p.add_argument("--base", type=Path, default=BASE_DEFAUT, help=f"fichier SQLite (défaut {BASE_DEFAUT})")
+    p.add_argument("--etat-bridage", type=Path, default=ETAT_BRIDAGE, help="fichier d'état de brider_huawei.py")
+    g = p.add_mutually_exclusive_group()
+    g.add_argument("--lire", action="store_true", help="affiche un relevé sans l'enregistrer")
+    g.add_argument("--bilan", type=int, metavar="JOURS", help="totaux par jour des N derniers jours")
+    g.add_argument("--exporter", metavar="FICHIER.csv", help="export des quarts d'heure (séparateur ;)")
+    p.add_argument("--depuis", metavar="AAAA-MM-JJ", help="avec --exporter : date de début")
+    a = p.parse_args()
+
+    if a.bilan:
+        sys.exit(bilan(a))
+    if a.exporter:
+        sys.exit(exporter(a))
+    if not a.hote:
+        p.error("--hote est nécessaire pour lire l'onduleur")
+    sys.exit(asyncio.run(relever(a)))
+
+
+if __name__ == "__main__":
+    main()
