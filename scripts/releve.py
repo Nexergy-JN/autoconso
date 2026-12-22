@@ -4,10 +4,14 @@
 # ///
 """Relever les compteurs de l'onduleur et les garder dans un fichier local (SQLite).
 
-Nexergy - étape 1 de l'espace client : LECTURE SEULE, rien n'est écrit dans l'onduleur
-et rien n'est envoyé sur Internet. À lancer toutes les 5 minutes (cron), juste APRÈS
-brider_huawei.py sur la même ligne, pour que les deux scripts ne parlent jamais en même
-temps au SDongle.
+Nexergy - espace client : LECTURE SEULE, rien n'est écrit dans l'onduleur. À lancer toutes
+les 5 minutes (cron), juste APRÈS brider_huawei.py sur la même ligne, pour que les deux
+scripts ne parlent jamais en même temps au SDongle.
+
+Envoi au serveur (étape 2, option --envoyer) : aux quarts d'heure (hh:00, :15, :30, :45), les
+relevés pas encore envoyés partent vers nexergy.ch/espace, avec la clé du Pi lue dans
+~/.nexergy_cle (créée dans la page d'administration). Sans Internet, rien n'est perdu : les
+relevés restent dans le fichier local et partent au prochain envoi réussi.
 
 Format commun à toutes les marques
   Chaque relevé contient les mêmes champs, quelle que soit la marque de l'onduleur :
@@ -33,6 +37,8 @@ Utilisation
   uv run releve.py --bilan 7                          # totaux par jour des 7 derniers jours
   uv run releve.py --exporter releves.csv             # quarts d'heure en CSV (Excel)
   uv run releve.py --exporter releves.csv --depuis 2026-12-19
+  uv run releve.py --hote 172.22.22.110 --envoyer     # relève, et envoie aux quarts d'heure
+  uv run releve.py --envoyer-maintenant               # envoie tout de suite ce qui attend (test)
 """
 
 from __future__ import annotations
@@ -43,12 +49,17 @@ import csv
 import json
 import sqlite3
 import sys
+import urllib.error
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 BASE_DEFAUT = Path.home() / "releves.sqlite"
 ETAT_BRIDAGE = Path.home() / ".brider_huawei_etat.json"  # écrit par brider_huawei.py
 FORMAT_VERSION = 1
+URL_SERVEUR = "https://nexergy.ch/espace/api/releves.php"
+CLE_DEFAUT = Path.home() / ".nexergy_cle"
+LOT = 500  # relevés par envoi (~1 jour et demi)
 
 CHAMPS = ["production_kwh", "injection_kwh", "soutirage_kwh", "charge_kwh", "decharge_kwh",
           "puissance_w", "reseau_w", "batterie_w", "soc_pct"]
@@ -252,6 +263,73 @@ def fmt(v: float | None, n: int = 2) -> str:
     return "" if v is None else f"{v:.{n}f}"
 
 
+# ---------------------------------------------------------------- envoi au serveur
+
+def lire_cle(fichier: Path) -> str | None:
+    try:
+        cle = fichier.read_text(encoding="utf-8").strip()
+    except FileNotFoundError:
+        return None
+    return cle or None
+
+
+def envoyer_lot(url: str, cle: str, lot: list[dict]) -> dict:
+    corps = json.dumps({"format": FORMAT_VERSION, "releves": lot}).encode()
+    req = urllib.request.Request(url, data=corps, method="POST", headers={
+        "Content-Type": "application/json",
+        "Authorization": f"Bearer {cle}",
+        "User-Agent": "nexergy-releve/1",
+    })
+    with urllib.request.urlopen(req, timeout=30) as rep:
+        return json.loads(rep.read().decode())
+
+
+def envoyer(db: sqlite3.Connection, url: str, fichier_cle: Path) -> int:
+    """Envoie les relevés pas encore envoyés, par lots. 0 = tout est parti, 1 = erreur (on réessaiera)."""
+    cle = lire_cle(fichier_cle)
+    if not cle:
+        print(f"{datetime.now():%d.%m %H:%M} envoi impossible : clé absente ({fichier_cle})")
+        return 1
+    db.row_factory = sqlite3.Row
+    total, rejetes = 0, 0
+    while True:
+        rangs = [dict(r) for r in db.execute(
+            "SELECT * FROM releves WHERE COALESCE(envoye, 0) = 0 ORDER BY ts LIMIT ?", (LOT,))]
+        if not rangs:
+            break
+        lot = [{k: r[k] for k in ("ts", "marque", "modele", "serie", *CHAMPS, "bride", "format")} for r in rangs]
+        try:
+            rep = envoyer_lot(url, cle, lot)
+        except urllib.error.HTTPError as e:
+            try:
+                detail = json.loads(e.read().decode()).get("erreur", "")
+            except Exception:
+                detail = ""
+            print(f"{datetime.now():%d.%m %H:%M} envoi refusé par le serveur : HTTP {e.code} {detail}")
+            return 1
+        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as e:
+            print(f"{datetime.now():%d.%m %H:%M} envoi impossible (réseau) : {e}")
+            return 1
+        if not rep.get("ok"):
+            print(f"{datetime.now():%d.%m %H:%M} envoi refusé : {rep}")
+            return 1
+        # acceptés ou rejetés : un relevé rejeté ne deviendra pas valable en le renvoyant
+        db.executemany("UPDATE releves SET envoye = 1 WHERE ts = ?", [(r["ts"],) for r in rangs])
+        db.commit()
+        total += len(rangs)
+        rejetes += len(rep.get("rejetes") or [])
+        if len(rangs) < LOT:
+            break
+    if total:
+        extra = f", {rejetes} rejeté(s) par le serveur" if rejetes else ""
+        print(f"{datetime.now():%d.%m %H:%M} {total} relevé(s) envoyé(s){extra}")
+    return 0
+
+
+def moment_d_envoyer(ts: datetime) -> bool:
+    return ts.minute % 15 == 0
+
+
 # ---------------------------------------------------------------- commandes
 
 async def relever(a) -> int:
@@ -281,8 +359,10 @@ async def relever(a) -> int:
     ts = heure_arrondie()
     with ouvrir_base(a.base) as db:
         enregistrer(db, ts, pilote, mesures, bride)
-    connus = sum(v is not None for v in mesures.values())
-    print(f"{datetime.now():%d.%m %H:%M} relevé enregistré ({connus}/{len(CHAMPS)} mesures)")
+        connus = sum(v is not None for v in mesures.values())
+        print(f"{datetime.now():%d.%m %H:%M} relevé enregistré ({connus}/{len(CHAMPS)} mesures)")
+        if a.envoyer and moment_d_envoyer(ts):
+            envoyer(db, a.url, a.cle)  # une erreur d'envoi ne fait pas échouer le relevé
     return 0
 
 
@@ -339,9 +419,20 @@ def main() -> None:
     g.add_argument("--lire", action="store_true", help="affiche un relevé sans l'enregistrer")
     g.add_argument("--bilan", type=int, metavar="JOURS", help="totaux par jour des N derniers jours")
     g.add_argument("--exporter", metavar="FICHIER.csv", help="export des quarts d'heure (séparateur ;)")
+    g.add_argument("--envoyer-maintenant", action="store_true",
+                   help="envoie tout de suite au serveur les relevés en attente, sans lire l'onduleur")
     p.add_argument("--depuis", metavar="AAAA-MM-JJ", help="avec --exporter : date de début")
+    p.add_argument("--envoyer", action="store_true", help="après le relevé, envoyer au serveur aux quarts d'heure")
+    p.add_argument("--url", default=URL_SERVEUR, help=f"adresse du serveur (défaut {URL_SERVEUR})")
+    p.add_argument("--cle", type=Path, default=CLE_DEFAUT, help=f"fichier contenant la clé du Pi (défaut {CLE_DEFAUT})")
     a = p.parse_args()
 
+    if a.envoyer_maintenant:
+        with ouvrir_base(a.base) as db:
+            code = envoyer(db, a.url, a.cle)
+            reste = db.execute("SELECT COUNT(*) FROM releves WHERE COALESCE(envoye, 0) = 0").fetchone()[0]
+        print("rien en attente" if not reste else f"{reste} relevé(s) encore en attente")
+        sys.exit(code)
     if a.bilan:
         sys.exit(bilan(a))
     if a.exporter:
