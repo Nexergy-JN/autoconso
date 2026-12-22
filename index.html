@@ -54,6 +54,9 @@ textarea{width:100%;min-height:70px;border:1px solid var(--line);border-radius:6
 .compte{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}
 .btnc{display:inline-block;background:#005c95;color:#fff;border:1px solid #005c95;border-radius:8px;padding:6px 14px;font-weight:600;text-decoration:none}
 .btnc:hover{background:#ec6632;border-color:#ec6632}
+.compte form{display:inline;margin:0}
+.btnd{background:none;border:0;padding:0;color:#005c95;text-decoration:underline;cursor:pointer;font:inherit;font-size:.85em}
+.btnd:hover{color:#ec6632}
 .notice{border-left:5px solid var(--sell);background:color-mix(in srgb,var(--sell) 10%,transparent);border-radius:0 8px 8px 0;padding:12px 16px;margin-bottom:14px}
 .notice.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,transparent)}
 .head{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:2px}
@@ -229,6 +232,13 @@ async function loadTarifs(){ // version en ligne : data/tarifs.json (produit dep
 /* ---------- Espace client (nexergy.ch/espace) ---------- */
 const ESPACE='https://nexergy.ch/espace/';
 let COMPTE=null; // {nom, grd, kwc} si le visiteur est connecté à son espace client
+let SORTIE=null; // jeton pour « Se déconnecter » (compte client ou login Nexergy provisoire)
+function boutonSortie(){
+  const f=document.createElement('form');f.method='post';f.action='/espace/deconnexion.php';
+  for(const [n,v] of [['jeton',SORTIE],['retour',location.pathname]]){const i=document.createElement('input');i.type='hidden';i.name=n;i.value=v;f.append(i)}
+  const b=document.createElement('button');b.type='submit';b.className='btnd';b.textContent='Se déconnecter';
+  f.append(b);return f;
+}
 function surNexergy(){return /(^|\.)nexergy\.ch$/.test(location.hostname)}
 function zoneCompte(){
   const z=$('compte');z.textContent='';
@@ -237,11 +247,13 @@ function zoneCompte(){
     a.href=ESPACE;a.textContent='📊 Mon installation';
     const s=document.createElement('span');s.className='small';s.textContent='Connecté : '+COMPTE.nom;
     z.append(a,s);
+    if(SORTIE)z.append(boutonSortie());
   }else{
     a.href=ESPACE+'connexion.php'+(surNexergy()?'?retour='+encodeURIComponent(location.pathname):'');
     a.textContent='👤 Se connecter';a.title='Clients Nexergy : votre GRD est choisi automatiquement et vous voyez votre production';
     const s=document.createElement('span');s.className='small';s.textContent='ou';
     z.append(s,a);
+    if(SORTIE)z.append(boutonSortie());
   }
 }
 async function initCompte(){
@@ -251,7 +263,8 @@ async function initCompte(){
     const r=await fetch('/espace/api/moi.php',{credentials:'same-origin',cache:'no-store'});
     if(!r.ok)return;
     const j=await r.json();
-    if(!j||!j.connecte)return;
+    if(j&&typeof j.jeton==='string')SORTIE=j.jeton;
+    if(!j||!j.connecte){if(SORTIE)zoneCompte();return}
     COMPTE={nom:String(j.nom||''),grd:j.grd?String(j.grd):null,kwc:typeof j.kwc==='number'?j.kwc:null};
     zoneCompte();
     const sel=$(P.grd);
