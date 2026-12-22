@@ -24,6 +24,7 @@ Sécurité
 Préparation : page web de l'onduleur > Réglages > Modbus / SunSpec (TCP) > activer.
 
 Utilisation
+  uv run brider_kostal.py --chercher                          # trouve l'onduleur sur le réseau local
   uv run brider_kostal.py --hote 192.168.1.60 --lire          # lecture seule, aucun changement
   uv run brider_kostal.py --simuler                           # affiche la décision, n'écrit rien
   uv run brider_kostal.py --hote 192.168.1.60 --test-bridage  # essai de 2 min, puis retour à 100 %
@@ -34,11 +35,14 @@ Utilisation
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import socket
 import struct
 import sys
 import time
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
@@ -184,7 +188,65 @@ def afficher(k: Kostal) -> None:
     essai("charge de la batterie", lambda: f"{k.reel(R_SOC):.0f} %")
 
 
+def port_ouvert(ip: str, port: int) -> bool:
+    try:
+        socket.create_connection((ip, port), timeout=1).close()
+        return True
+    except OSError:
+        return False
+
+
+def sonder(ip: str, port: int, unite: int) -> str | None:
+    """Décrit l'appareil s'il ressemble à un Kostal, sinon None (lecture seule, sans mot de passe)."""
+    if port_ouvert(ip, port):
+        try:
+            k = Kostal(ip, port, unite)
+            try:
+                return f"{k.texte(R_NOM, 32) or 'onduleur'}, Modbus ACTIF"
+            finally:
+                k.fermer()
+        except (OSError, ErreurModbus):
+            return f"port {port} ouvert, mais pas de réponse à l'adresse Modbus {unite}"
+    if port_ouvert(ip, 80):
+        # page web de l'onduleur : version de son interface, lisible sans connexion
+        try:
+            sans_proxy = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            with sans_proxy.open(f"http://{ip}/api/v1/info/version", timeout=4) as r:
+                v = json.loads(r.read(10000))
+            if "api_version" in v and "sw_version" in v:
+                return f"onduleur Kostal probable ({v.get('hostname', '?')}), Modbus PAS ENCORE activé"
+        except (OSError, ValueError, TypeError):
+            pass
+    return None
+
+
+def chercher(a) -> int:
+    from chercher_dongle import reseaux_locaux
+
+    prefixes = [a.reseau.rstrip(".")] if a.reseau else reseaux_locaux()
+    if not prefixes:
+        print("Aucun réseau local trouvé. Indiquez-le : --chercher --reseau 192.168.1")
+        return 1
+    trouve = False
+    for p in prefixes:
+        print(f"Recherche sur {p}.1 à {p}.254 (moins d'une minute)...", flush=True)
+        ips = [f"{p}.{i}" for i in range(1, 255)]
+        with ThreadPoolExecutor(64) as ex:
+            for ip, r in zip(ips, ex.map(lambda ip: sonder(ip, a.port, a.unite), ips)):
+                if r:
+                    trouve = True
+                    print(f"  {ip} : {r}")
+                    if "PAS ENCORE" in r:
+                        print(f"     Ouvrez http://{ip} dans le navigateur, puis Réglages > Modbus / SunSpec (TCP).")
+    if not trouve:
+        print("Aucun onduleur Kostal trouvé. Vérifiez que le PC est sur le même réseau que l'onduleur")
+        print("(pas un Wi-Fi invité), ou lisez l'adresse IP dans la box.")
+    return 0
+
+
 def principal(a) -> int:
+    if a.chercher:
+        return chercher(a)
     etat = lire_etat(a.etat)
     if a.simuler:
         print(decider(a.url, a.profil)[1])
@@ -268,16 +330,18 @@ def main() -> None:
                    help="sans compteur : production gardée pendant un bridage, en W")
     p.add_argument("--duree", type=int, default=270, help="durée d'un passage de régulation en s (cron 5 min : 270)")
     p.add_argument("--pas", type=int, default=10, help="secondes entre deux réglages")
+    p.add_argument("--reseau", help="avec --chercher : réseau à parcourir, ex. 192.168.1")
     p.add_argument("--url", default=URL_CONSIGNES)
     p.add_argument("--etat", type=Path, default=ETAT_DEFAUT)
     g = p.add_mutually_exclusive_group()
+    g.add_argument("--chercher", action="store_true", help="cherche l'onduleur sur le réseau local")
     g.add_argument("--lire", action="store_true", help="lecture seule")
     g.add_argument("--simuler", action="store_true", help="affiche la décision sans toucher à l'onduleur")
     g.add_argument("--retablir", action="store_true", help="remet la production à 100 %%")
     g.add_argument("--test-bridage", action="store_true", help="essai de 2 minutes, puis retour à 100 %%")
     a = p.parse_args()
-    if not a.simuler and not a.hote:
-        p.error("--hote est obligatoire (sauf avec --simuler)")
+    if not (a.simuler or a.chercher) and not a.hote:
+        p.error("--hote est obligatoire (sauf avec --simuler ou --chercher)")
     sys.exit(principal(a))
 
 
