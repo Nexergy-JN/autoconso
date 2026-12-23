@@ -2,7 +2,11 @@
 # requires-python = ">=3.12,<3.14"
 # dependencies = ["esptool==5.7.0", "pyserial>=3.5"]
 # ///
-"""Dialoguer avec la carte ESP32-S3 (SB202-003) branchée en USB-C au PC.
+"""Dialoguer avec la carte ESP32-S3 (SB202-003) depuis le PC.
+
+Les données passent par la grosse prise USB rectangulaire de la carte ; sa prise USB-C ne semble
+servir qu'à l'alimenter. L'ancien programme peut couper l'USB peu après le démarrage : l'outil
+guette donc la carte pendant qu'on la branche, et la garde ensuite en mode programmation.
 
   uv run carte_esp32.py identifier    # quelle puce, quelle mémoire, est-elle verrouillée ?
   uv run carte_esp32.py sauvegarder   # copie toute la mémoire dans un fichier .bin
@@ -24,6 +28,7 @@ import hashlib
 import re
 import subprocess
 import sys
+import threading
 import time
 from datetime import datetime
 from pathlib import Path
@@ -37,11 +42,11 @@ VID_ESPRESSIF = 0x303A
 PROGRAMME = DOSSIER / "nexergy_esp32_complet.bin"
 TAILLE_FLASH = 16 * 1024 * 1024
 ONDULEUR_DEFAUT = "172.22.22.110"
+ATTENTE_S = 90
 AIDE_PORT = """
-La carte n'est pas visible. À essayer dans l'ordre :
-  1. un autre câble USB-C (beaucoup de câbles ne font que charger) et une autre prise du PC ;
-  2. débrancher la carte, garder le petit bouton S2 appuyé, rebrancher, attendre 2 s, relâcher ;
-  3. relancer ce choix.
+La carte n'a pas été vue. Envoyer le fichier resultat_carte.txt, en précisant :
+  - quelle prise de la carte est reliée au PC, et avec quel câble ou adaptateur ;
+  - si la diode bleue clignote ou reste éteinte.
 """
 
 
@@ -51,22 +56,64 @@ def dire(texte: str) -> None:
         f.write(texte + "\n")
 
 
+def port_espressif() -> str | None:
+    return next((p.device for p in list_ports.comports() if p.vid == VID_ESPRESSIF), None)
+
+
+def appareils_usb() -> dict[str, str]:
+    """Tous les appareils USB vus par Windows, même ceux qui ne sont pas des ports série."""
+    if sys.platform != "win32":
+        return {}
+    ps = ("[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-PnpDevice -PresentOnly | "
+          "Where-Object InstanceId -like 'USB*' | ForEach-Object { $_.InstanceId + '|' + $_.FriendlyName + '|' + $_.Status }")
+    try:
+        r = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return {}
+    lignes = [x.split("|") for x in r.stdout.decode("utf-8", errors="replace").splitlines()]
+    return {x[0]: f"{x[1]} ({x[2]})" for x in lignes if len(x) == 3}
+
+
+def guetter_usb(avant: dict[str, str], arret: threading.Event) -> None:
+    """Note chaque nouvel appareil USB qui apparaît pendant l'attente (indice si le port manque)."""
+    vus = dict(avant)
+    while not arret.is_set():
+        for ident, nom in appareils_usb().items():
+            if vus.get(ident) != nom:
+                vus[ident] = nom
+                dire(f"  nouvel appareil USB : {nom}  [{ident}]")
+        arret.wait(0.5)
+
+
 def trouver_port(force: str | None) -> str | None:
-    ports = list(list_ports.comports())
-    dire("Ports série du PC :" + ("" if ports else " aucun"))
-    for p in ports:
-        ident = f"{p.vid:04X}:{p.pid:04X}" if p.vid is not None else "sans identifiant USB"
-        dire(f"  {p.device}  {p.description}  [{ident}]")
     if force:
         return force
-    espressif = [p.device for p in ports if p.vid == VID_ESPRESSIF]
-    if len(espressif) == 1:
-        return espressif[0]
-    if len(espressif) > 1:
-        dire("Plusieurs cartes Espressif sont branchées : n'en laisser qu'une.")
-        return None
-    dire(AIDE_PORT)
-    return None
+    if port := port_espressif():
+        return port
+    ports = [f"{p.device} {p.description}" for p in list_ports.comports()]
+    dire("Ports série du PC avant branchement : " + (", ".join(ports) or "aucun"))
+    print("Préparation...", flush=True)
+    avant = appareils_usb()
+    print(f"""
+La carte doit être DÉBRANCHÉE pour l'instant.
+  1. Garder le bouton S2 appuyé.
+  2. Relier le PC à la GROSSE prise USB de la carte (rien dans sa prise USB-C).
+  3. Garder S2 appuyé encore 10 secondes.
+J'attends la carte pendant {ATTENTE_S} secondes ; on peut débrancher et recommencer pendant ce temps.
+""", flush=True)
+    arret = threading.Event()
+    guet = threading.Thread(target=guetter_usb, args=(avant, arret), daemon=True)
+    guet.start()
+    limite = time.monotonic() + ATTENTE_S
+    port = None
+    while not port and time.monotonic() < limite:
+        port = port_espressif()
+        time.sleep(0.05)
+    arret.set()
+    if not port:
+        guet.join(25)
+        dire(AIDE_PORT)
+    return port
 
 
 def esptool(port: str, *args: str, montrer: bool = False) -> tuple[int, str]:
@@ -91,7 +138,7 @@ def verrous(sortie: str) -> list[str]:
 
 
 def identifier(port: str) -> int:
-    # sans redémarrage à la fin : l'ancien programme pourrait couper le port USB avant la 2e lecture
+    # « no-reset » : la carte reste en mode programmation, donc visible, jusqu'au débranchement
     code_secu, secu = esptool(port, "--after", "no-reset", "get-security-info")
     dire(secu)
     v = verrous(secu)
@@ -100,7 +147,7 @@ def identifier(port: str) -> int:
         for x in v:
             dire(f"  - {x}")
         return 1
-    code, sortie = esptool(port, "flash-id")
+    code, sortie = esptool(port, "--after", "no-reset", "flash-id")
     dire(sortie)
     if code:
         dire(f"ÉCHEC : le port {port} existe mais la puce ne répond pas correctement.")
@@ -109,7 +156,7 @@ def identifier(port: str) -> int:
     if code_secu or "Secure Boot:" not in secu or "Flash Encryption:" not in secu:
         dire("RÉSULTAT : la carte répond, mais l'état des protections n'a pas pu être lu.")
         return 1
-    dire("RÉSULTAT : la carte répond et n'est pas verrouillée. On peut continuer.")
+    dire("RÉSULTAT : la carte répond et n'est pas verrouillée. Ne pas la débrancher, on peut continuer.")
     return 0
 
 
@@ -117,7 +164,7 @@ def sauvegarder(port: str) -> int:
     fichier = DOSSIER / f"sauvegarde_carte_{datetime.now():%Y%m%d_%H%M%S}.bin"
     partiel = fichier.with_suffix(".partiel")
     print("Lecture de toute la mémoire, plusieurs minutes. Ne pas débrancher.", flush=True)
-    code, _ = esptool(port, "read-flash", "0", "ALL", str(partiel), montrer=True)
+    code, _ = esptool(port, "--after", "no-reset", "read-flash", "0", "ALL", str(partiel), montrer=True)
     if code or not partiel.exists() or partiel.stat().st_size == 0:
         partiel.unlink(missing_ok=True)
         dire("ÉCHEC de la sauvegarde. Rien n'a été modifié dans la carte ; on peut recommencer.")
@@ -137,7 +184,7 @@ def derniere_sauvegarde() -> Path | None:
 def ecrire_memoire(port: str, image: Path) -> int:
     code, _ = esptool(port, "write-flash", "--erase-all", "0", str(image), montrer=True)
     if code:
-        dire("ÉCHEC de l'écriture. Relancer le même choix ; la carte reste récupérable par le bouton S2.")
+        dire("ÉCHEC de l'écriture. Relancer le même choix ; l'ancien programme reste dans la sauvegarde.")
     return code
 
 

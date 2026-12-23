@@ -5,7 +5,7 @@
 // Rien n'est envoyé sur Internet (sauf la demande de l'heure). Les relevés restent en mémoire vive
 // et se consultent sur http://<adresse de la carte>/ depuis le réseau de la maison.
 //
-// Commandes par la prise USB-C (envoyées par carte_esp32.py) :
+// Commandes par USB (envoyées par carte_esp32.py) :
 //   wifi <nom en hexa> <mot de passe en hexa>    onduleur <adresse IP>    etat    oublier
 // Le mot de passe Wi-Fi n'est gardé que dans la carte, et n'est jamais affiché.
 

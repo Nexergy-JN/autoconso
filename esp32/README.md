@@ -9,7 +9,7 @@ serveur.
   rester en service, le SDongle n'ayant jamais deux interlocuteurs à la fois.
 - Page de consultation sur `http://<adresse de la carte>/`, relevés en CSV (3 jours, en mémoire vive :
   ils sont perdus si la carte redémarre). La page n'a pas de mot de passe : réseau de la maison seulement.
-- Le Wi-Fi se règle par la prise USB-C. Le mot de passe reste dans la carte, en clair dans sa mémoire.
+- Le Wi-Fi se règle par la grosse prise USB (USB-A) de la carte ; l'USB-C ne semble que l'alimenter. Le mot de passe reste dans la carte, en clair dans sa mémoire.
 - Redémarrage automatique si le programme se bloque.
 
 ## Dossiers
