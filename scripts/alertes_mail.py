@@ -43,7 +43,7 @@ URL_PAGE = "https://nexergy.ch/autoconsommation"
 
 # ---- Seuils (à valider) -------------------------------------------------------
 HEURE_DEBUT, HEURE_FIN = 8, 18   # plage où le PV produit (heures locales, fin exclue)
-SEUIL_NEGATIF = 0.0              # ct/kWh : spot en dessous = prix négatif
+SEUIL_NEGATIF = 0.0              # ct/kWh : spot + GO en dessous = injection facturée
 PREMIERE_ANNEE_MARCHE = 2027    # avant : simulation « reprise au prix du marché » pour tous (comme la page)
 MIN_HEURES = 1                   # nombre d'heures minimum (8h–18h) pour déclencher une alerte
 # --------------------------------------------------------------------------------
@@ -113,7 +113,7 @@ def analyser(prix_h, g, mois):
     achat = g["ht"] * TVA
     jour = {h: p for h, p in prix_h.items() if HEURE_DEBUT <= h < HEURE_FIN}
     ev = []
-    neg = sorted(h for h, p in jour.items() if p < SEUIL_NEGATIF)
+    neg = sorted(h for h, p in jour.items() if p + go < SEUIL_NEGATIF)
     if len(neg) >= MIN_HEURES:
         ev.append({
             "type": "negatif", "heures": neg,

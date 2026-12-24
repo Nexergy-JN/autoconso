@@ -6,7 +6,7 @@ Conseil d'autoconsommation
 Après la récupération des prix (Action « Mise à jour day-ahead »), `scripts/alertes_mail.py`
 envoie un mail depuis info@nexergy.ch (SMTP Infomaniak) quand demain a quelque chose de particulier :
 
-- **prix négatifs** au moins 1 h entre 8h et 18h → conseiller de consommer à ces heures ;
+- **prix d'injection négatif (spot + garantie d'origine du GRD)** au moins 1 h entre 8h et 18h → conseiller de consommer à ces heures ;
 - **injection (spot + garantie d'origine) plus chère que le prix d'achat TTC** du GRD au moins 1 h entre 8h et 18h
   → conseiller de décaler la consommation.
 

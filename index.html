@@ -162,7 +162,7 @@ textarea{width:100%;min-height:70px;border:1px solid var(--line);border-radius:6
   <div class="legend">
     <span><i style="background:var(--bSell)"></i>Injecter rapporte plus que d'autoconsommer</span>
     <span><i style="background:var(--bKeep)"></i>Autoconsommer vaut mieux</span>
-    <span><i style="background:var(--bNeg)"></i>Prix spot négatif : ne pas injecter</span>
+    <span><i style="background:var(--bNeg)"></i>Prix d'injection négatif (spot + GO) : ne pas injecter</span>
     <span><i style="background:var(--sun);border:1px solid var(--line)"></i>Heures de production PV (lever → coucher, estimées)</span>
     <span><i style="background:transparent;border-top:3px solid var(--pv);height:0;margin-top:6px"></i>Production PV estimée (kW, axe de droite)</span>
     <span id="legApp" style="display:none"><i style="background:var(--ev1);opacity:.25"></i>zone claire = heures conseillées · <i style="background:var(--card);border:2px solid var(--ink)"></i>🧺 🍽️ Meilleur départ du cycle</span>
@@ -472,7 +472,7 @@ function render(){
   const sunSlots=slots.filter(inSun);
   const avgInj=a=>a.length?a.reduce((x,s)=>x+s.inj,0)/a.length:NaN;
   const sellNow=slots.filter(s=>s.inj>cost);
-  const neg=slots.filter(s=>s.spot<0);
+  const neg=slots.filter(s=>s.inj<0); // spot + GO : ce que le client reçoit vraiment
   const maxS=slots.reduce((a,b)=>b.inj>a.inj?b:a), minS=slots.reduce((a,b)=>b.inj<a.inj?b:a);
 
   $('kpis').innerHTML=`
@@ -493,7 +493,7 @@ function render(){
    $('legApp').style.display=(['Wl','Lv'].some(k=>{const A2=appRes[k];return A2.best&&A2.best.w[0].date===date}))?'':'none';
    $('legEv2').innerHTML=`<i style="background:transparent;border:2px solid var(--ev2)"></i>${two?'② ':'① '}🌙 Priorité ${two?'2':'1'} : heures sans PV (réseau)`;}
   drawChart(date,cost,sun);
-  $('strip').innerHTML=slots.map(s=>`<div style="flex:${s.span};background:${s.spot<0?'var(--bNeg)':s.inj>cost?'var(--bSell)':'var(--bKeep)'};opacity:${inSun(s)?1:.45}"></div>`).join('');
+  $('strip').innerHTML=slots.map(s=>`<div style="flex:${s.span};background:${s.inj<0?'var(--bNeg)':s.inj>cost?'var(--bSell)':'var(--bKeep)'};opacity:${inSun(s)?1:.45}"></div>`).join('');
   advise(date,cost,sun,sunSlots,sellNow,neg,avgInj);
 }
 
@@ -669,7 +669,12 @@ function advise(date,cost,sun,sunSlots,sellNow,neg,avgInj){
   }
   // 4. négatifs
   if(neg.length){
-    A.push(['neg','Prix spot négatif',`Spot négatif sur : ${ranges(neg).join(', ')}. Consommez tout ce que vous pouvez (charge, ECS, préchauffage) ou plafonnez l'injection. Durant ces heures, injecter vous sera facturé.`]);
+    A.push(['neg','Prix d\'injection négatif',`Spot + garantie d'origine négatif sur : ${ranges(neg).join(', ')}. Consommez tout ce que vous pouvez (charge, ECS, préchauffage) ou plafonnez l'injection. Durant ces heures, injecter vous sera facturé.`]);
+  }
+  // 4a. spot négatif compensé par la garantie d'origine
+  const faible=sunSlots.filter(s=>s.spot<0&&s.inj>=0);
+  if(faible.length){
+    A.push(['ok','Injection presque sans valeur : autoconsommez en priorité',`Spot négatif, mais compensé par la garantie d'origine (${f2(faible[0].go)} ct) sur : ${ranges(faible).join(', ')}. Injecter rapporte encore un peu (au plus ${f2(Math.max(...faible.map(s=>s.inj)))} ct/kWh) : inutile de brider, mais consommez d'abord chez vous.`]);
   }
   // 4b. véhicule électrique
   const E=evPlan(cost);
@@ -792,7 +797,7 @@ function drawChart(date,cost,sun){
   });
   // barres
   slots.forEach(s=>{
-    const col=s.spot<0?'var(--bNeg)':s.inj>cost?'var(--bSell)':'var(--bKeep)';
+    const col=s.inj<0?'var(--bNeg)':s.inj>cost?'var(--bSell)':'var(--bKeep)';
     const y0=y(0),y1=y(s.inj);
     g+=`<rect data-i="${s.idx}" x="${x(s.idx)+.4}" y="${Math.min(y0,y1)}" width="${bw*s.span-.8}" height="${Math.max(1,Math.abs(y0-y1))}" fill="${col}"/>`;
   });
