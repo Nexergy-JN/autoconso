@@ -9,6 +9,8 @@ Lancé automatiquement chaque jour par GitHub Actions
 Sortie : prix d'aujourd'hui et de demain, au quart d'heure et à l'heure,
 en EUR/MWh (source) et en ct CHF/kWh (converti au taux BCE du jour).
 Source : Energy-Charts / Fraunhofer ISE — licence CC BY 4.0.
+Secours, si Energy-Charts est en panne ou n'a pas encore demain :
+SMARD (Bundesnetzagentur) — licence CC BY 4.0, mêmes prix au quart d'heure.
 """
 
 import json
@@ -21,7 +23,10 @@ import requests
 
 TZ = ZoneInfo("Europe/Zurich")
 API_PRICE = "https://api.energy-charts.info/price"
+API_SMARD = "https://www.smard.de/app/chart_data/259/DE"  # 259 = prix day-ahead Suisse
 API_FX = "https://api.frankfurter.app/latest?from=EUR&to=CHF"
+SOURCE_EC = "Energy-Charts / Fraunhofer ISE (CC BY 4.0)"
+SOURCE_SMARD = "Bundesnetzagentur | SMARD.de (CC BY 4.0)"
 FX_FALLBACK = 0.94  # utilisé seulement si le taux du jour est indisponible
 OUT = Path(__file__).resolve().parent.parent / "data" / "dayahead.json"
 HIST_DIR = OUT.parent / "historique"  # un fichier par mois + index.json (mode admin de la page)
@@ -52,6 +57,51 @@ def get_prices(start, end):
         t = datetime.fromtimestamp(ts, tz=timezone.utc).astimezone(TZ)
         pts.append((t, float(p)))
     return pts
+
+
+def get_prices_smard(start, end):
+    """Même résultat que get_prices, depuis SMARD : un fichier par semaine (du lundi au dimanche)."""
+    r = requests.get(f"{API_SMARD}/index_quarterhour.json", timeout=60)
+    r.raise_for_status()
+    debut = datetime(start.year, start.month, start.day, tzinfo=TZ).timestamp() * 1000
+    fin = datetime(end.year, end.month, end.day, tzinfo=TZ).timestamp() * 1000
+    semaines = sorted(r.json()["timestamps"])
+    premiere = max((s for s in semaines if s <= debut), default=debut)
+    pts = []
+    for s in semaines:
+        if not premiere <= s < fin:
+            continue
+        r = requests.get(f"{API_SMARD}/259_DE_quarterhour_{s}.json", timeout=60)
+        r.raise_for_status()
+        for ts, p in r.json()["series"]:
+            if p is not None and debut <= ts < fin:
+                pts.append((datetime.fromtimestamp(ts / 1000, tz=timezone.utc).astimezone(TZ), float(p)))
+    return pts
+
+
+def lire_prix(today, tomorrow):
+    """Energy-Charts d'abord ; SMARD si Energy-Charts échoue ou n'a pas encore les prix de demain.
+    Retourne (points, source). Échoue seulement si aucune des deux sources ne répond."""
+    fin = tomorrow + timedelta(days=1)
+    pts, erreur = [], None
+    try:
+        pts = get_prices(today, fin)
+    except Exception as e:  # noqa: BLE001
+        erreur = e
+        print(f"Energy-Charts indisponible ({e}) : essai avec SMARD")
+    if any(t.date() == tomorrow for t, _ in pts):
+        return pts, SOURCE_EC
+    try:
+        secours = get_prices_smard(today, fin)
+    except Exception as e:  # noqa: BLE001
+        print(f"SMARD indisponible ({e})")
+        secours = []
+    if secours and (erreur or any(t.date() == tomorrow for t, _ in secours)):
+        print("Prix lus sur SMARD")
+        return secours, SOURCE_SMARD
+    if erreur:
+        raise erreur
+    return pts, SOURCE_EC
 
 
 def to_hourly(pts):
@@ -109,7 +159,7 @@ def main():
         if old.get("demain_disponible") and old.get("demain") == tomorrow.isoformat():
             print("Prix de demain déjà enregistrés : rien à faire.")
             return 0
-    pts = get_prices(today, tomorrow + timedelta(days=1))
+    pts, source = lire_prix(today, tomorrow)
 
     # Les données de la veille (si l'API en renvoie) sont écartées
     pts = [(t, p) for t, p in pts if t.date() in (today, tomorrow)]
@@ -141,7 +191,7 @@ def main():
         "pas_source_min": step_min,
         "quart_heure": serialize(quarter, fx),
         "heure": serialize(to_hourly(pts), fx),
-        "source": "Energy-Charts / Fraunhofer ISE (CC BY 4.0)",
+        "source": source,
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
