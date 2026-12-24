@@ -69,3 +69,22 @@ uv run scripts/releve.py --hote 172.22.22.110 --lire     # affiche un relevé, n
 uv run scripts/releve.py --bilan 7                       # kWh par jour (à comparer avec FusionSolar)
 uv run scripts/releve.py --exporter releves.csv          # quarts d'heure pour Excel (séparateur ;)
 ```
+
+## Écran du client
+
+`scripts/ecran.py` sert sur le Wi-Fi de la maison une page à laisser ouverte sur un vieux téléphone ou une
+tablette : conseil du moment, surplus, prix du jour et message de Nexergy. Il lit seulement `~/releves.sqlite`
+et ne parle jamais à l'onduleur. `scripts/ecran.html` doit être dans le même dossier.
+
+```
+python3 ecran.py --grd Oiken --kwc 17 --etat     # affiche l'état du moment, pour vérifier
+python3 ecran.py --grd Oiken --kwc 17            # puis http://<nom-du-pi>.local:8080/ sur le téléphone
+```
+
+- « Lancer une machine » : au moins 2 kW injectés pendant 3 relevés (10 minutes), jusqu'à passer sous 1 kW.
+- « Consommer au maximum » : spot + garantie d'origine négatif. « Ne rien lancer » : injecter rapporte plus.
+- `--kwc` (avec `--inclinaison` et `--azimut`) active la prévision de surplus d'Open-Meteo.
+- Les messages écrits dans l'administration arrivent avec `releve.py --envoyer`, dans `~/messages.json`.
+- La page n'a pas de mot de passe : toute personne sur ce Wi-Fi peut la voir. Ne pas ouvrir le port 8080 sur Internet.
+
+Tests : `python3 tests/tester_ecran.py`
