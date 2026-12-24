@@ -11,7 +11,8 @@ scripts ne parlent jamais en même temps au SDongle.
 Envoi au serveur (étape 2, option --envoyer) : aux quarts d'heure (hh:00, :15, :30, :45), les
 relevés pas encore envoyés partent vers nexergy.ch/espace, avec la clé du Pi lue dans
 ~/.nexergy_cle (créée dans la page d'administration). Sans Internet, rien n'est perdu : les
-relevés restent dans le fichier local et partent au prochain envoi réussi.
+relevés restent dans le fichier local et partent au prochain envoi réussi. La réponse du serveur
+peut contenir des messages pour l'écran du client (ecran.py) : ils sont gardés dans ~/messages.json.
 
 Format commun à toutes les marques
   Chaque relevé contient les mêmes champs, quelle que soit la marque de l'onduleur :
@@ -59,6 +60,7 @@ ETAT_BRIDAGE = Path.home() / ".brider_huawei_etat.json"  # écrit par brider_hua
 FORMAT_VERSION = 1
 URL_SERVEUR = "https://nexergy.ch/espace/api/releves.php"
 CLE_DEFAUT = Path.home() / ".nexergy_cle"
+MESSAGES = Path.home() / "messages.json"  # lu par ecran.py
 LOT = 500  # relevés par envoi (~1 jour et demi)
 
 CHAMPS = ["production_kwh", "injection_kwh", "soutirage_kwh", "charge_kwh", "decharge_kwh",
@@ -274,7 +276,7 @@ def lire_cle(fichier: Path) -> str | None:
 
 
 def envoyer_lot(url: str, cle: str, lot: list[dict]) -> dict:
-    corps = json.dumps({"format": FORMAT_VERSION, "releves": lot}).encode()
+    corps = json.dumps({"format": FORMAT_VERSION, "messages": True, "releves": lot}).encode()
     req = urllib.request.Request(url, data=corps, method="POST", headers={
         "Content-Type": "application/json",
         "Authorization": f"Bearer {cle}",
@@ -282,6 +284,18 @@ def envoyer_lot(url: str, cle: str, lot: list[dict]) -> dict:
     })
     with urllib.request.urlopen(req, timeout=30) as rep:
         return json.loads(rep.read().decode())
+
+
+def garder_messages(rep: dict, fichier: Path) -> None:
+    """Remplace la liste gardée par celle du serveur ; un serveur qui n'en parle pas ne change rien."""
+    if not isinstance(rep.get("messages"), list):
+        return
+    try:
+        provisoire = fichier.with_suffix(".tmp")
+        provisoire.write_text(json.dumps(rep["messages"], ensure_ascii=False), encoding="utf-8")
+        provisoire.replace(fichier)  # jamais de fichier à moitié écrit pour ecran.py
+    except OSError as e:
+        print(f"{datetime.now():%d.%m %H:%M} messages non enregistrés : {e}")
 
 
 def envoyer(db: sqlite3.Connection, url: str, fichier_cle: Path) -> int:
@@ -313,6 +327,7 @@ def envoyer(db: sqlite3.Connection, url: str, fichier_cle: Path) -> int:
         if not rep.get("ok"):
             print(f"{datetime.now():%d.%m %H:%M} envoi refusé : {rep}")
             return 1
+        garder_messages(rep, MESSAGES)
         # acceptés ou rejetés : un relevé rejeté ne deviendra pas valable en le renvoyant
         db.executemany("UPDATE releves SET envoye = 1 WHERE ts = ?", [(r["ts"],) for r in rangs])
         db.commit()

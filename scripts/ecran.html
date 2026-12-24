@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Conseil solaire</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<!-- Page servie par ecran.py. Écrite pour de vieux Safari : JavaScript ES5, pas de grid, pas de variables CSS, aucun fichier externe. -->
+<style>
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#0d1a24;color:#fff;
+  font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-text-size-adjust:none;-webkit-user-select:none;user-select:none}
+#conseil{position:absolute;left:0;top:0;right:0;height:50%}
+#dedans{position:absolute;left:6%;right:6%;top:50%;-webkit-transform:translateY(-50%);transform:translateY(-50%)}
+#haut{position:absolute;left:6%;right:6%;top:14px;font-size:15px}
+#heure{float:right;font-weight:bold}
+#titre{font-weight:bold;line-height:1.04;letter-spacing:-0.02em;font-size:46px;margin-top:18px}
+#raison{font-size:18px;line-height:1.32;margin-top:12px}
+#bas{position:absolute;left:0;top:50%;right:0;bottom:0}
+#chiffres{position:absolute;left:6%;right:6%;top:0;height:33%;display:table;width:88%;table-layout:fixed}
+.c{display:table-cell;vertical-align:middle}
+.c b{display:block;font-size:27px;line-height:1.1;white-space:nowrap}
+.c b i{font-style:normal;font-size:15px;font-weight:normal;margin-left:3px}
+.c span{display:block;font-size:14px;color:#a9bdcb;margin-top:3px}
+#prix{position:absolute;left:6%;right:6%;top:35%;bottom:12px}
+#legende{font-size:14px;color:#a9bdcb;height:20px;line-height:20px;white-space:nowrap}
+#legende b{color:#ff9a63;float:right}
+#graphe{position:absolute;left:0;right:0;top:26px;bottom:0}
+#graphe svg{display:block;width:100%;height:100%}
+#message{display:none;position:absolute;left:0;right:0;top:0;bottom:4px;background:#fff;color:#1c2430;border-radius:10px;overflow:hidden}
+#mdedans{position:absolute;left:16px;right:16px;top:50%;-webkit-transform:translateY(-50%);transform:translateY(-50%)}
+#mqui{font-size:13px;color:#5a6875}
+#mqui b{color:#005c95}
+#mtexte{font-size:18px;line-height:1.28;margin-top:6px}
+.lancer{background:#17703f}.max{background:#b3430f}.attendre{background:#005c95}.rien{background:#33434f}.panne{background:#5a5a5a}
+@media (max-height:500px) and (orientation:portrait){#mtexte{font-size:15px;margin-top:3px}#titre{font-size:36px}#raison{font-size:16px;margin-top:8px}}
+@media (min-width:360px) and (orientation:portrait){#titre{font-size:54px}#raison{font-size:20px}.c b{font-size:31px}}
+@media (min-width:700px) and (min-height:600px){#titre{font-size:84px}#raison{font-size:30px}#haut{font-size:22px}.c b{font-size:48px}.c span,#legende,#mqui{font-size:20px}#mtexte{font-size:30px}}
+@media (orientation:landscape){
+  #conseil{right:auto;width:54%;height:100%}
+  #bas{left:54%;top:0}
+  #chiffres{top:4%;height:32%}
+}
+@media (orientation:landscape) and (max-height:500px){
+  #titre{font-size:44px}#raison{font-size:17px}
+  .c b{font-size:21px}.c b i{font-size:13px}.c span{font-size:12px}#legende{font-size:12px}
+}
+</style>
+</head>
+<body>
+<div id="conseil">
+  <div id="haut"><span id="heure"></span><span id="date"></span></div>
+  <div id="dedans"><div id="titre"></div><div id="raison"></div></div>
+</div>
+<div id="bas">
+  <div id="chiffres">
+    <div class="c"><b id="prod"></b><span>Soleil</span></div>
+    <div class="c"><b id="maison"></b><span>Maison</span></div>
+    <div class="c"><b id="reseau"></b><span id="reseauNom"></span></div>
+  </div>
+  <div id="prix"><div id="legende"><b id="prixNow"></b><span id="prixNom"></span></div><div id="graphe"></div>
+    <div id="message"><div id="mdedans"><div id="mqui"><b>Nexergy</b><span id="mquand"></span></div><div id="mtexte"></div></div></div></div>
+</div>
+<script>
+var JOURS=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
+var MOIS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+var version=null,dernier=0;
+function el(id){return document.getElementById(id);}
+function txt(id,t){el(id).textContent=t;}   // jamais de HTML venu d'ailleurs
+function deux(n){return (n<10?'0':'')+n;}
+function nb(v){return v===null?'\u2013':v.toFixed(1).replace('.',',').replace('-','\u2212');}
+function kw(id,w){
+  txt(id,nb(w===null?null:w/1000));
+  if(w!==null){var i=document.createElement('i');i.textContent='kW';el(id).appendChild(i);}
+}
+function horloge(){
+  var d=new Date();
+  txt('date',JOURS[d.getDay()]+' '+(d.getDate()===1?'1er':d.getDate())+' '+MOIS[d.getMonth()]);
+  txt('heure',d.getHours()+' h '+deux(d.getMinutes()));
+}
+function dessiner(p,h){
+  var i,v,mx=0,mn=0,s='';
+  for(i=0;i<24;i++){if(p[i]!==null){mx=Math.max(mx,p[i]);mn=Math.min(mn,p[i]);}}
+  var e=98/((mx-mn)||1),zero=1+mx*e;
+  for(i=0;i<24;i++){
+    v=p[i];if(v===null){continue;}
+    var ht=Math.max(Math.abs(v)*e,0.8);
+    var c=i===h?'#ff7a35':(i<h?'#30495a':(v<0?'#e0526a':'#5fa3cf'));
+    s+='<rect x="'+(i*10+1)+'" y="'+(v>=0?zero-ht:zero).toFixed(1)+'" width="8" height="'+ht.toFixed(1)+'" fill="'+c+'"/>';
+  }
+  s='<svg viewBox="0 0 240 100" preserveAspectRatio="none" style="height:80%">'+s+'</svg>';
+  s+='<div style="position:relative;height:18px;font-size:12px;color:#a9bdcb;margin-top:3px">';
+  for(i=0;i<24;i+=6){s+='<span style="position:absolute;left:'+(i/24*100)+'%">'+i+' h</span>';}
+  el('graphe').innerHTML=s+'</div>';
+}
+function montrer(e){
+  el('conseil').className=e.etat;
+  txt('titre',e.titre);txt('raison',e.raison);
+  kw('prod',e.production_w);kw('maison',e.maison_w);
+  kw('reseau',e.reseau_w===null?null:Math.abs(e.reseau_w));
+  txt('reseauNom',e.reseau_w===null?'Réseau':(e.reseau_w>=0?'En trop':'Acheté'));
+  var h=new Date().getHours();
+  txt('prixNom',e.prix?e.prix_nom:'Prix du jour pas encore reçus');
+  txt('prixNow',e.prix&&e.prix[h]!==null?nb(e.prix[h])+' ct/kWh':'');
+  if(e.prix){dessiner(e.prix,h);}else{el('graphe').innerHTML='';}
+  // Message de Nexergy : prend la place du graphique tant qu'il est valable, le conseil reste visible.
+  el('message').style.display=e.message?'block':'none';
+  if(e.message){
+    var d=new Date(e.message.cree_le);
+    txt('mquand',', le '+d.getDate()+' '+MOIS[d.getMonth()]);
+    txt('mtexte',e.message.texte);
+  }
+}
+function charger(){
+  var x=new XMLHttpRequest();
+  x.onload=function(){
+    var e;
+    try{e=JSON.parse(x.responseText);}catch(err){return;}
+    if(x.status!==200){return;}
+    if(version&&e.version!==version){location.reload();return;}
+    version=e.version;dernier=new Date().getTime();montrer(e);
+  };
+  x.open('GET','etat.json?'+new Date().getTime());x.timeout=15000;x.send();
+}
+function tour(){
+  horloge();
+  if(new Date().getTime()-dernier>180000){
+    montrer({etat:'panne',titre:'Pas de liaison',raison:'Le boîtier ne répond pas. Vérifier son alimentation et le Wi-Fi.',
+      production_w:null,maison_w:null,reseau_w:null,prix:null,message:null});
+    txt('prixNom','');
+  }
+}
+horloge();dernier=new Date().getTime();charger();
+setInterval(charger,30000);setInterval(tour,5000);
+</script>
+</body>
+</html>
