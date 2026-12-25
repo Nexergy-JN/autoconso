@@ -285,6 +285,7 @@ def etat(a, internet: Internet, maintenant: datetime | None = None) -> dict:
         "prix": [round(sum(heures[h]) / len(heures[h]), 1) if h in heures else None for h in range(24)] if heures else None,
         "prix_nom": "Prix de reprise" if tarif and tarif["marche"] else "Prix du marché",
         "message": lire_message(a.messages, maintenant),
+        "nuit": a.nuit,
         "version": a.version,
     })
     return d
@@ -323,6 +324,16 @@ def serveur(a, internet: Internet) -> ThreadingHTTPServer:
     return ThreadingHTTPServer((a.adresse, a.port), Page)
 
 
+def plage_nuit(texte: str) -> list[int] | None:
+    """« 22-6 » -> [22, 6] ; « non » -> None."""
+    if texte == "non":
+        return None
+    m = re.fullmatch(r"(\d{1,2})-(\d{1,2})", texte)
+    if not m or int(m[1]) > 23 or int(m[2]) > 23 or int(m[1]) == int(m[2]):
+        raise argparse.ArgumentTypeError("attendu : heure de début-heure de fin, ex. 22-6, ou « non »")
+    return [int(m[1]), int(m[2])]
+
+
 def arguments(argv=None):
     maison = Path.home()
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -332,6 +343,8 @@ def arguments(argv=None):
     p.add_argument("--azimut", type=float, default=0, help="0 = sud, -90 = est, 90 = ouest (défaut 0)")
     p.add_argument("--latitude", type=float, default=46.24, help="défaut : Valais central, comme la page")
     p.add_argument("--longitude", type=float, default=7.38)
+    p.add_argument("--nuit", type=plage_nuit, default="22-6", metavar="22-6",
+                   help="heures où l'écran est noir (défaut 22-6), ou « non »")
     p.add_argument("--port", type=int, default=8080)
     p.add_argument("--adresse", default="0.0.0.0", help="défaut : toute la maison")
     p.add_argument("--base", type=Path, default=maison / "releves.sqlite")
