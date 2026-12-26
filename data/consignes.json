@@ -1,22 +1,85 @@
 {
  "version": 1,
- "genere_le": "2026-12-25T12:26+01:00",
- "prix_du": "2026-12-25T12:26+01:00",
- "valable_jusqu_a": "2026-12-27T00:00+01:00",
+ "genere_le": "2026-12-26T12:16+01:00",
+ "prix_du": "2026-12-26T12:16+01:00",
+ "valable_jusqu_a": "2026-12-28T00:00+01:00",
  "validite_max_h": 48,
  "regle": "Hors créneau, ou si ce fichier est périmé ou illisible : fonctionnement normal.",
  "profils": {
   "spot_negatif": {
    "description": "Brider quand le prix spot CH est négatif.",
-   "creneaux": []
+   "creneaux": [
+    {
+     "debut": "2026-12-27T00:45+01:00",
+     "fin": "2026-12-27T01:00+01:00",
+     "injection_max_w": 0
+    },
+    {
+     "debut": "2026-12-27T01:45+01:00",
+     "fin": "2026-12-27T02:00+01:00",
+     "injection_max_w": 0
+    },
+    {
+     "debut": "2026-12-27T02:45+01:00",
+     "fin": "2026-12-27T03:00+01:00",
+     "injection_max_w": 0
+    },
+    {
+     "debut": "2026-12-27T03:45+01:00",
+     "fin": "2026-12-27T04:00+01:00",
+     "injection_max_w": 0
+    },
+    {
+     "debut": "2026-12-27T07:00+01:00",
+     "fin": "2026-12-27T07:15+01:00",
+     "injection_max_w": 0
+    }
+   ]
   },
   "rachat_negatif_oiken": {
    "description": "Brider quand spot + garantie d'origine Oiken est négatif.",
-   "creneaux": []
+   "creneaux": [
+    {
+     "debut": "2026-12-27T00:45+01:00",
+     "fin": "2026-12-27T01:00+01:00",
+     "injection_max_w": 0
+    },
+    {
+     "debut": "2026-12-27T02:45+01:00",
+     "fin": "2026-12-27T03:00+01:00",
+     "injection_max_w": 0
+    }
+   ]
   },
   "rachat_negatif_sinergy": {
    "description": "Brider quand spot + garantie d'origine Sinergy est négatif.",
-   "creneaux": []
+   "creneaux": [
+    {
+     "debut": "2026-12-27T00:45+01:00",
+     "fin": "2026-12-27T01:00+01:00",
+     "injection_max_w": 0
+    },
+    {
+     "debut": "2026-12-27T01:45+01:00",
+     "fin": "2026-12-27T02:00+01:00",
+     "injection_max_w": 0
+    },
+    {
+     "debut": "2026-12-27T02:45+01:00",
+     "fin": "2026-12-27T03:00+01:00",
+     "injection_max_w": 0
+    },
+    {
+     "debut": "2026-12-27T03:45+01:00",
+     "fin": "2026-12-27T04:00+01:00",
+     "injection_max_w": 0
+    },
+    {
+     "debut": "2026-12-27T07:00+01:00",
+     "fin": "2026-12-27T07:15+01:00",
+     "injection_max_w": 0
+    }
+   ]
   },
   "rachat_negatif_genedis": {
    "description": "Brider quand spot + garantie d'origine Genedis est négatif.",
@@ -36,11 +99,23 @@
   },
   "rachat_negatif_romandeenergievaud": {
    "description": "Brider quand spot + garantie d'origine Romande Energie Vaud est négatif.",
-   "creneaux": []
+   "creneaux": [
+    {
+     "debut": "2026-12-27T02:45+01:00",
+     "fin": "2026-12-27T03:00+01:00",
+     "injection_max_w": 0
+    }
+   ]
   },
   "rachat_negatif_romandeenergiebasvalais": {
    "description": "Brider quand spot + garantie d'origine Romande Energie Bas Valais est négatif.",
-   "creneaux": []
+   "creneaux": [
+    {
+     "debut": "2026-12-27T02:45+01:00",
+     "fin": "2026-12-27T03:00+01:00",
+     "injection_max_w": 0
+    }
+   ]
   }
  }
 }
