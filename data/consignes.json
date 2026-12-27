@@ -1,8 +1,8 @@
 {
  "version": 1,
- "genere_le": "2026-12-26T12:16+01:00",
- "prix_du": "2026-12-26T12:16+01:00",
- "valable_jusqu_a": "2026-12-28T00:00+01:00",
+ "genere_le": "2026-12-27T12:26+01:00",
+ "prix_du": "2026-12-27T12:26+01:00",
+ "valable_jusqu_a": "2026-12-29T00:00+01:00",
  "validite_max_h": 48,
  "regle": "Hors créneau, ou si ce fichier est périmé ou illisible : fonctionnement normal.",
  "profils": {
