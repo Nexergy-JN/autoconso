@@ -283,7 +283,7 @@ def etat(a, internet: Internet, maintenant: datetime | None = None) -> dict:
         "maison_w": max(m["puissance_w"] - m["reseau_w"], 0) if m else None,
         "reseau_w": m["reseau_w"] if m else None,
         "prix": [round(sum(heures[h]) / len(heures[h]), 1) if h in heures else None for h in range(24)] if heures else None,
-        "prix_nom": "Prix de reprise" if tarif and tarif["marche"] else "Prix du marché",
+        "prix_nom": "Prix de rachat PV",   # spot + garantie d'origine
         "message": lire_message(a.messages, maintenant),
         "nuit": a.nuit,
         "version": a.version,
