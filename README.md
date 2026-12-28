@@ -85,6 +85,8 @@ python3 ecran.py --grd Oiken --kwc 17            # puis http://<nom-du-pi>.local
 - « Consommer au maximum » : spot + garantie d'origine négatif. « Ne rien lancer » : injecter rapporte plus.
 - `--kwc` (avec `--inclinaison` et `--azimut`) active la prévision de surplus d'Open-Meteo.
 - Les messages écrits dans l'administration arrivent avec `releve.py --envoyer`, dans `~/messages.json`.
+- La nuit (`--nuit 22-6` par défaut, `--nuit non` pour l'enlever), l'écran est noir avec l'heure à peine visible ;
+  le toucher montre la page une minute.
 - La page n'a pas de mot de passe : toute personne sur ce Wi-Fi peut la voir. Ne pas ouvrir le port 8080 sur Internet.
 
 Tests : `python3 tests/tester_ecran.py`

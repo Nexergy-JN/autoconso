@@ -100,6 +100,16 @@ class Conseil(unittest.TestCase):
         self.assertEqual(c["etat"], "lancer")
 
 
+class Nuit(unittest.TestCase):
+    def test_plage(self):
+        self.assertEqual(ecran.arguments(["--grd", "Oiken"]).nuit, [22, 6])
+        self.assertEqual(ecran.arguments(["--grd", "Oiken", "--nuit", "0-5"]).nuit, [0, 5])
+        self.assertIsNone(ecran.arguments(["--grd", "Oiken", "--nuit", "non"]).nuit)
+        for faux in ("24-6", "22", "6-6", "soir"):
+            with self.assertRaises(ecran.argparse.ArgumentTypeError):
+                ecran.plage_nuit(faux)
+
+
 class Serveur(unittest.TestCase):
     def test_bout_en_bout(self):
         racine = Path(__file__).resolve().parent.parent

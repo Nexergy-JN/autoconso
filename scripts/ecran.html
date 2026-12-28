@@ -32,6 +32,8 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#0d1a24;colo
 #mqui{font-size:13px;color:#5a6875}
 #mqui b{color:#005c95}
 #mtexte{font-size:18px;line-height:1.28;margin-top:6px}
+#nuit{display:none;position:absolute;left:0;top:0;right:0;bottom:0;background:#000;z-index:9}
+#nheure{position:absolute;left:0;right:0;top:50%;margin-top:-30px;text-align:center;font-size:48px;line-height:60px;color:#3a3a3a}
 .lancer{background:#17703f}.max{background:#b3430f}.attendre{background:#005c95}.rien{background:#33434f}.panne{background:#5a5a5a}
 @media (max-height:500px) and (orientation:portrait){#mtexte{font-size:15px;margin-top:3px}#titre{font-size:36px}#raison{font-size:16px;margin-top:8px}}
 @media (min-width:360px) and (orientation:portrait){#titre{font-size:54px}#raison{font-size:20px}.c b{font-size:31px}}
@@ -61,10 +63,11 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#0d1a24;colo
   <div id="prix"><div id="legende"><b id="prixNow"></b><span id="prixNom"></span></div><div id="graphe"></div>
     <div id="message"><div id="mdedans"><div id="mqui"><b>Nexergy</b><span id="mquand"></span></div><div id="mtexte"></div></div></div></div>
 </div>
+<div id="nuit"><div id="nheure"></div></div>
 <script>
 var JOURS=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
 var MOIS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
-var version=null,dernier=0;
+var version=null,dernier=0,nuit=null,reveil=0;
 function el(id){return document.getElementById(id);}
 function txt(id,t){el(id).textContent=t;}   // jamais de HTML venu d'ailleurs
 function deux(n){return (n<10?'0':'')+n;}
@@ -77,6 +80,10 @@ function horloge(){
   var d=new Date();
   txt('date',JOURS[d.getDay()]+' '+(d.getDate()===1?'1er':d.getDate())+' '+MOIS[d.getMonth()]);
   txt('heure',d.getHours()+' h '+deux(d.getMinutes()));
+  // La nuit : écran noir avec l'heure à peine visible. Toucher l'écran montre la page une minute.
+  var h=d.getHours(),n=nuit&&(nuit[0]>nuit[1]?(h>=nuit[0]||h<nuit[1]):(h>=nuit[0]&&h<nuit[1]));
+  txt('nheure',h+' h '+deux(d.getMinutes()));
+  el('nuit').style.display=n&&d.getTime()>reveil?'block':'none';
 }
 function dessiner(p,h){
   var i,v,mx=0,mn=0,s='';
@@ -118,7 +125,7 @@ function charger(){
     try{e=JSON.parse(x.responseText);}catch(err){return;}
     if(x.status!==200){return;}
     if(version&&e.version!==version){location.reload();return;}
-    version=e.version;dernier=new Date().getTime();montrer(e);
+    version=e.version;dernier=new Date().getTime();nuit=e.nuit;montrer(e);horloge();
   };
   x.open('GET','etat.json?'+new Date().getTime());x.timeout=15000;x.send();
 }
@@ -131,6 +138,7 @@ function tour(){
   }
 }
 horloge();dernier=new Date().getTime();charger();
+el('nuit').onclick=function(){reveil=new Date().getTime()+60000;horloge();};
 setInterval(charger,30000);setInterval(tour,5000);
 </script>
 </body>
