@@ -47,6 +47,11 @@ Avec une borne de recharge, ajouter `--borne` : marge de 500 W pendant la charge
 Sans compteur Huawei, l'onduleur ne peut limiter que sa production totale : `--production-min 1500`
 garde 1,5 kW pendant les créneaux (part fixe d'autoconsommation) au lieu de couper à 0.
 
+**Kostal Plenticore** (essai réel à faire) : `scripts/brider_kostal.py`, à garder à côté de
+`brider_huawei.py`. Modbus TCP intégré à l'onduleur (port 1502, adresse 71). La consigne Kostal
+(registre 533) limite la production et non l'injection : avec un compteur, le script suit la
+consommation de la maison toutes les 10 secondes pendant le créneau.
+
 ## Relevé des données de l'onduleur (espace client, étape 1)
 
 `scripts/releve.py` lit les compteurs de l'onduleur toutes les 5 minutes et les garde dans un
