@@ -15,6 +15,7 @@ SMARD (Bundesnetzagentur) — licence CC BY 4.0, mêmes prix au quart d'heure.
 
 import json
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -28,6 +29,8 @@ API_FX = "https://api.frankfurter.app/latest?from=EUR&to=CHF"
 SOURCE_EC = "Energy-Charts / Fraunhofer ISE (CC BY 4.0)"
 SOURCE_SMARD = "Bundesnetzagentur | SMARD.de (CC BY 4.0)"
 FX_FALLBACK = 0.94  # utilisé seulement si le taux du jour est indisponible
+TENTATIVES = 4  # essais par passage quand Energy-Charts est en panne et que demain manque
+PAUSE_S = 60  # attente entre deux essais
 OUT = Path(__file__).resolve().parent.parent / "data" / "dayahead.json"
 HIST_DIR = OUT.parent / "historique"  # un fichier par mois + index.json (mode admin de la page)
 
@@ -80,8 +83,27 @@ def get_prices_smard(start, end):
 
 
 def lire_prix(today, tomorrow):
+    """Lit les deux sources, et recommence après une pause si Energy-Charts est en panne
+    et que les prix de demain manquent toujours (ses pannes sont souvent brèves)."""
+    for essai in range(1, TENTATIVES + 1):
+        resultat, erreur = None, None
+        try:
+            resultat, erreur = lire_sources(today, tomorrow)
+        except Exception as e:  # noqa: BLE001
+            erreur = e
+        complet = resultat and any(t.date() == tomorrow for t, _ in resultat[0])
+        if complet or not erreur or essai == TENTATIVES:
+            break
+        print(f"Essai {essai}/{TENTATIVES} sans les prix de demain : nouvel essai dans {PAUSE_S} s", flush=True)
+        time.sleep(PAUSE_S)
+    if resultat is None:
+        raise erreur
+    return resultat
+
+
+def lire_sources(today, tomorrow):
     """Energy-Charts d'abord ; SMARD si Energy-Charts échoue ou n'a pas encore les prix de demain.
-    Retourne (points, source). Échoue seulement si aucune des deux sources ne répond."""
+    Retourne ((points, source), erreur Energy-Charts ou None). Échoue seulement si aucune des deux sources ne répond."""
     fin = tomorrow + timedelta(days=1)
     pts, erreur = [], None
     try:
@@ -90,18 +112,20 @@ def lire_prix(today, tomorrow):
         erreur = e
         print(f"Energy-Charts indisponible ({e}) : essai avec SMARD")
     if any(t.date() == tomorrow for t, _ in pts):
-        return pts, SOURCE_EC
+        return (pts, SOURCE_EC), None
     try:
         secours = get_prices_smard(today, fin)
     except Exception as e:  # noqa: BLE001
         print(f"SMARD indisponible ({e})")
         secours = []
+    if not any(t.date() == tomorrow for t, _ in secours):
+        print("SMARD n'a pas les prix de demain")
     if secours and (erreur or any(t.date() == tomorrow for t, _ in secours)):
         print("Prix lus sur SMARD")
-        return secours, SOURCE_SMARD
+        return (secours, SOURCE_SMARD), erreur
     if erreur:
         raise erreur
-    return pts, SOURCE_EC
+    return (pts, SOURCE_EC), None
 
 
 def to_hourly(pts):

@@ -932,12 +932,15 @@ function shiftDay(k){ // jour précédent / suivant disponible
 })();
 fetchData();fetchMeteo();setInterval(fetchMeteo,3600000); // prévision météo rafraîchie toutes les heures
 // à partir de 12h45, on retente toutes les 5 min tant que demain n'est pas publié
-setInterval(()=>{
+function verifierPrix(){
   const o=parts(Date.now()/1000);
   if(demo||adminDates)return;
   if(nQ(dateOf(0))<90)fetchData(); // la page est restée ouverte jusqu'au lendemain
   else if(o.h*60+o.m>=12*60+45){if(nQ(dateOf(1))<90)fetchData()}
-},300000);
+}
+setInterval(verifierPrix,300000);
+// un téléphone suspend la page en arrière-plan : on vérifie aussi dès qu'on y revient
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)verifierPrix()});
 </script>
 </body>
 </html>
