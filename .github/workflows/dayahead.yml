@@ -11,8 +11,12 @@ on:
     - cron: "07 12 * * *"   # hiver 13:07
     - cron: "22 12 * * *"   # hiver 13:22
     - cron: "37 12 * * *"   # hiver 13:37
-    - cron: "17 13 * * *"   # rattrapage
-    - cron: "17 15 * * *"   # rattrapage tardif
+    - cron: "57 12 * * *"   # rattrapages, si les sources sont en panne
+    - cron: "17 13 * * *"
+    - cron: "47 13 * * *"
+    - cron: "17 14 * * *"
+    - cron: "17 15 * * *"   # rattrapages tardifs
+    - cron: "17 17 * * *"
   workflow_dispatch:      # bouton « Run workflow » pour lancer à la main
     inputs:
       test_mail:
@@ -22,6 +26,11 @@ on:
 
 permissions:
   contents: write
+
+# Un seul passage à la fois : le suivant attend, puis repart des données à jour.
+concurrency:
+  group: dayahead
+  cancel-in-progress: false
 
 jobs:
   update:
